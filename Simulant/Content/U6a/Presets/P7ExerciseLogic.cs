@@ -14,7 +14,7 @@ using System.Numerics;
 
 namespace Simulant.Content.U6a.Presets
 {
-    internal abstract partial class P7ExerciseLogic : SimLogicBase
+    internal abstract partial class P7ExerciseLogic : DsrGuideLogic
     {
         protected static readonly Vector2 Center = new Vector2(100, 100);
         private static readonly Vector2 North = new Vector2(0, -1);
@@ -23,6 +23,8 @@ namespace Simulant.Content.U6a.Presets
         private const uint BossName = 11319;
         protected const uint BossMaxHp = 12_178_508;
         private int _self;
+        private bool _restoreArena;
+        private byte? _priorWeather;
 
         [SimOption] public int PlayerSlot { get; set; }
         [SimOption] public TrinityOrder BaitOrder { get; set; }
@@ -68,6 +70,8 @@ namespace Simulant.Content.U6a.Presets
 
         private void PrepareEnemies()
         {
+            // 地图与最终布局分两次切换，沿用实体就绪前后的两秒间隔。
+            UpdateArena(ArenaStep.Map);
             var ready = WhenAllActorsReady(Helpers.Length + 1, () =>
                 Scheduler.ScheduleAfter(2, Begin, "龙威骑神与演出实体就绪"));
             EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec
@@ -90,6 +94,7 @@ namespace Simulant.Content.U6a.Presets
 
         private void Begin()
         {
+            UpdateArena(ArenaStep.Layout);
             EntityManager.SetPartyEnmity(Boss, 100, 92, 3, 3, 5, 5, 4, 4);
             EntityManager.SetCombatTarget(Boss);
             for (var slot = 0; slot < Party.Count; slot++)
@@ -103,16 +108,91 @@ namespace Simulant.Content.U6a.Presets
             Scheduler.PlayAt(timeline, Origin, Origin);
         }
 
+        private enum ArenaStep { Map, Layout, Restore }
+
+        private void UpdateArena(ArenaStep step)
+        {
+            var restoring = step == ArenaStep.Restore;
+            if (!Session.IsCurrentWorld || Session.Result == SimSessionResult.ZoneChanged)
+                return;
+            try
+            {
+                GameInterop.Connection.RunInFrame(() =>
+                {
+                    var director = _host.ZoneService.ContentDirectorId;
+                    if (!DsrStageScenery.CanApply(_host.ZoneService.IsInSimulatedTerritory, _host.FirewallEnabled,
+                        Session.IsCurrentWorld && Session.Result != SimSessionResult.ZoneChanged, director))
+                        return;
+                    if (!restoring && (!Session.IsCurrentAttempt(Scheduler) || Session.Result.HasValue))
+                        return;
+                    if (_self < 0 || _self >= Party.Count || !Party[_self].IsActive)
+                        return;
+
+                    void Apply(uint command, uint first, uint second) =>
+                        Party[_self].ActorControlSelf(ActorControlCategory.DirectorUpdate, director, command, first, second);
+
+                    var environment = _host.EnvironmentService;
+                    if (restoring)
+                    {
+                        try { DsrStageScenery.Knights.Show(Apply); }
+                        finally
+                        {
+                            if (_priorWeather.HasValue && environment.TryReadCurrent(out var live) &&
+                                live.TerritoryId == 968 && live.WeatherId == U6a.P7.Weather)
+                                environment.SetWeather(_priorWeather.Value, 0);
+                        }
+                        return;
+                    }
+
+                    if (!_restoreArena)
+                    {
+                        if (environment.TryReadCurrent(out var current) && current.TerritoryId == 968 &&
+                            current.WeatherId != U6a.P7.Weather)
+                            _priorWeather = current.WeatherId;
+                        DsrStageScenery.DragonKing.ShowMap(Apply);
+                        _restoreArena = true;
+                        environment.SetWeather(U6a.P7.Weather, 0);
+                    }
+                    if (step == ArenaStep.Layout)
+                        DsrStageScenery.DragonKing.ShowLayout(Apply);
+                });
+            }
+            catch (Exception error)
+            {
+                _host.LogWarning($"绝龙诗 P7 布景切换失败（{step}），走位判定不受影响。{error.Message}");
+            }
+        }
+
+        internal override bool HasPendingCleanup => _restoreArena || _gigaflareNumbers?.Active == true;
+
+        protected override void OnStop()
+        {
+            RestoreGigaflareNumbers();
+            if (_restoreArena)
+                UpdateArena(ArenaStep.Restore);
+            _restoreArena = false;
+            _priorWeather = null;
+            base.OnStop();
+        }
+
         protected abstract SimTimeline BuildExercise();
 
         protected void Finish(SimTimeline timeline, double at)
         {
             timeline.At(at, () =>
             {
-                VfxManager.ShowLockOn(Party[_self].Address, "m0489trg_a0c");
-                _host.LogSim($"［绝龙诗］{_preset.Name}练习完成。");
+                var summary = PracticeCompletion($"［绝龙诗］{_preset.Name}练习完成，全队无失误。");
+                _host.LogSim(summary);
+                GameChat.SendEcho(summary);
+                if (PracticePersonalMistakes == 0)
+                    VfxManager.ShowLockOn(Party[_self].Address, "m0489trg_a0c");
             }, "完成练习");
-            timeline.At(at + 3, FinishTimeline, "回收绝龙诗 P7 模拟实体");
+            timeline.At(at + 3, () =>
+            {
+                if (!IsStage)
+                    Session.TrySetResult(SimSessionResult.Cleared);
+                FinishTimeline();
+            }, "回收绝龙诗 P7 模拟实体");
         }
 
         protected Vector2 MainTankDirection
@@ -163,10 +243,10 @@ namespace Simulant.Content.U6a.Presets
             return actor;
         }
 
-        protected void CastAt(int helper, ActionId action, Vector2 point, float heading, float seconds)
+        protected void CastAt(int helper, ActionId action, Vector2 point, float heading, float seconds, float omenDelay = 0)
         {
             var actor = Helper(helper, point, heading);
-            actor.Cast(action, target: actor, omenPosition: new Vector3(point, 0), omenHeading: heading,
+            actor.Cast(action, omenDelay: omenDelay, target: actor, omenPosition: new Vector3(point, 0), omenHeading: heading,
                 castTime: seconds, executeOnFinish: false);
         }
 
@@ -183,6 +263,7 @@ namespace Simulant.Content.U6a.Presets
             => new AreaMechanic(name, area, center)
             {
                 MaxPlayers = 0,
+                FailureSeverity = MechanicFailureSeverity.Warning,
                 Visual = visual,
                 Failed = result => Report(result.DescribeFailure(name, Array.Empty<int>()).WithAttribution(
                     result.Participants.Select(member => member.Slot)), result)
@@ -191,14 +272,21 @@ namespace Simulant.Content.U6a.Presets
         private void Resolve(IEnumerable<SimMechanic> group)
             => EntityManager.RunMechanic(new MechanicGroup(group) { Name = "绝龙诗 P7" });
 
-        private void Report(MechanicError error, MechanicResult result = null)
+        internal static int[] OffendingSlots(MechanicError error)
         {
-            var message = error.Format(_self, slot => Roles[slot]);
-            _host.LogWarning(message);
-            GameChat.SendEcho(message, playSound: true);
-            foreach (var offender in error.Offenders)
-                if (Party[offender].IsActive)
-                    VfxManager.ShowLockOn(Party[offender].Address, "m0489trg_b0c");
+            var slots = new HashSet<int>(error.Offenders.Concat(error.Missing).Concat(error.Extra));
+            if (error.ExpectedTarget != error.ActualTarget)
+            {
+                if (error.ExpectedTarget.HasValue) slots.Add(error.ExpectedTarget.Value);
+                if (error.ActualTarget.HasValue) slots.Add(error.ActualTarget.Value);
+            }
+            return slots.OrderBy(slot => slot).ToArray();
+        }
+
+        protected void Report(MechanicError error, MechanicResult result = null)
+        {
+            var slots = OffendingSlots(error);
+            ReportPracticeMistake(slots, error.WithAttribution(slots).Format(_self, slot => Roles[slot]));
             if (result != null)
                 result.FailureReported = true;
         }

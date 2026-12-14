@@ -204,7 +204,7 @@ namespace Simulant.Simulation.Runtime
                     if (!ApplyInitialMapEffects(ref slot))
                         throw new OperationCanceledException("模拟所属区域已变更。");
 
-                    var waymarks = _preset.Waymarks;
+                    var waymarks = _preset.GetInitialWaymarks(OptionsSnapshot);
                     if (waymarks != null)
                     {
                         EnsureCurrentWorld();

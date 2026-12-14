@@ -1,6 +1,30 @@
 # 仿生石 · Simulant
 
-## 单人绝伊甸版
+## 单人练习版 .11
+
+本版基于 [akitokunnn/Simulant 的 74e1c06](https://github.com/akitokunnn/Simulant/tree/74e1c0673f74f8877e0c4bacdf9e4bab0db54c58)，保留单人绝伊甸，新增以下走位练习。产品版本为 `0.5.0.0-tea-practice.11`。
+
+| 副本 | 区域 ID | 练习内容 |
+| --- | --- | --- |
+| 绝亚历山大 | 887 | P1.5 一运麻将（1256 分组）、P3 二运麻将（次元断绝阵列，09STOP） |
+| 绝龙诗 | 968 | P1 至 P6 重点机制可分阶段练习或连练。P7 从「完整阶段」单独开始 |
+| M12S 本体 | 1327 | 4A1 标点，一运传统式，四运盗火改。可选全程或分段练习 |
+
+上述练习中，走位失误时会显示红叉，时间轴继续推进。绝龙诗 P1 至 P6 连练会跳过部分机制和过场。
+
+### 编译 .11
+
+本仓库此次只发布源码。下文链接的上游发布包不含这些新增练习。在 Windows 上安装 Git、.NET SDK 和 .NET Framework 4.8 开发包后，运行以下命令。
+
+```powershell
+git clone --recurse-submodules https://github.com/Leoar15/Simulant.git
+cd Simulant
+dotnet build Simulant/Simulant.csproj -c Release -p:Platform=AnyCPU
+```
+
+在 ACT 中加载编译生成的 `Simulant.dll`。如需替换旧版，请先退出 ACT。
+
+## 上游单人绝伊甸版
 
 这个 fork 基于 MnFeN 开发的仿生石，新增了「单人绝本」预设。你可以带七名模拟队友从绝伊甸 P1 一路打到 P5，体验阶段转场、BGM 和团灭重开，也能用 ACT 时间轴辅助练习。它是纯 ACT 插件，无需卫月。感谢原作者和上游贡献者。[上游项目 MnFeN/Simulant](https://github.com/MnFeN/Simulant)
 
@@ -49,7 +73,7 @@ Encounters run entirely on the client, with no need to set up or connect to a pr
 项目仍处于开发阶段，可能出现报错、闪退等现象，请严格遵循下述步骤使用。
 
 > [!TIP]
-> **下载时请在右侧 Release 下载最新的发布版中的 dll，不要在上方下载源码。**
+> 如需使用本仓库的 .11 练习版，请按上文的编译步骤生成 `Simulant.dll`。
 
 - 需要 64 位 ACT 和 FFXIV 解析插件（不再需要 Triggernometry、PostNamazu 等插件）。
 

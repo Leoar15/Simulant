@@ -18,6 +18,14 @@ namespace Simulant.Content.U6a.Presets
         private static readonly Vector2 Center = new Vector2(100, 100);
         private const float Clearance = 6.26f;
 
+        // 莫古力背面两步法。等一火时贴左后侧，再进后方起点，二火后退至 C。
+        internal static (Vector2 Start, Vector2 Cross, Vector2? Exit) MoogleRoute(Vector2 front, bool ice)
+        {
+            var right = new Vector2(-front.Y, front.X);
+            var start = ice ? Center - 5.6f * right - 4.45f * front : Center - 6.4f * right - 6.3f * front;
+            return (start, Center - 8 * front, Center - 13.199f * front);
+        }
+
         internal static (Vector2 Point, float Heading)[][] Blasts(Vector2 front, int[] directions)
         {
             var right = new Vector2(-front.Y, front.X);

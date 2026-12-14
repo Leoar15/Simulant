@@ -1,4 +1,4 @@
-﻿using Simulant.Core.Environment;
+using Simulant.Core.Environment;
 
 namespace Simulant.Content.U5a
 {
@@ -17,6 +17,8 @@ namespace Simulant.Content.U5a
 
         [PhaseSelectionOrder(1)]
         public static readonly PhaseData P1;
+        [PhaseSelectionOrder(1.5)]
+        public static readonly PhaseData P1转场;
         [PhaseSelectionOrder(2)]
         public static readonly PhaseData P2;
         [PhaseSelectionOrder(3)]
@@ -45,6 +47,7 @@ namespace Simulant.Content.U5a
                 null, 0x1, 0x4, 0x1, 0x4, 0x4, 0x4, 0x1
             }
             );
+            P1转场 = new PhaseData("P1.5 限界突破", P1.Weather, P1.BGM, P1.MapEffectFlags);
             P2 = new PhaseData(
                 "P2", 105, 0x2D3,
                 new ushort?[8]

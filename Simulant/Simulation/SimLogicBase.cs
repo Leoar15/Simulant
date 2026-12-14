@@ -35,6 +35,72 @@ namespace Simulant.Simulation
         /// <summary>正常结束时间轴，并由会话统一回收实体和复原场地。</summary>
         internal Action FinishTimeline { get; set; }
 
+        internal int PracticeMistakes { get; private set; }
+        internal int PracticePersonalMistakes { get; private set; }
+        // 同一时间轴嵌入单练片段时，共用外层练习的失误计数和反馈。
+        internal SimLogicBase PracticeOwner { get; set; }
+        private Dictionary<string, int[]> _practiceOccupants;
+
+        internal void ReportPracticeMistake(IEnumerable<int> offendingSlots, string message)
+        {
+            if (PracticeOwner != null)
+            {
+                PracticeOwner.ReportPracticeMistake(offendingSlots, message);
+                return;
+            }
+            var slots = offendingSlots.Where(slot => slot >= 0 && slot < Party.Count).Distinct().ToArray();
+            PracticeMistakes++;
+            foreach (int slot in slots)
+            {
+                var actor = Party[slot];
+                if (actor.Entity.Identity.Slot == 0)
+                    PracticePersonalMistakes++;
+                try
+                {
+                    VfxManager.ShowLockOn(actor.Address, "m0489trg_b0c");
+                }
+                catch (Exception error)
+                {
+                    _host.LogWarning("练习叉号显示失败：" + error.Message);
+                }
+            }
+            var text = "［" + _preset.Name + "］" + message;
+            _host.LogWarning(text);
+            try
+            {
+                GameChat.SendEcho(text);
+            }
+            catch (Exception error)
+            {
+                _host.LogWarning("练习提示发送失败：" + error.Message);
+            }
+        }
+
+        internal Action<MechanicResult> PracticeAreaFailure(string name, params int[] expected)
+            => result =>
+            {
+                var offenders = new HashSet<int>(expected);
+                offenders.SymmetricExceptWith(result.Participants.Select(member => member.Slot));
+                ReportPracticeMistake(offenders, name + "：" + result.Reason);
+                result.FailureReported = true;
+            };
+
+        internal void ReportPracticeEntries(string name, IEnumerable<int> current)
+        {
+            if (_practiceOccupants == null)
+                _practiceOccupants = new Dictionary<string, int[]>();
+            var slots = current.Distinct().ToArray();
+            _practiceOccupants.TryGetValue(name, out var previous);
+            var entered = slots.Except(previous ?? Array.Empty<int>()).ToArray();
+            _practiceOccupants[name] = slots;
+            if (entered.Length > 0)
+                ReportPracticeMistake(entered, name);
+        }
+
+        internal string PracticeCompletion(string cleanMessage)
+            => PracticeMistakes == 0 ? cleanMessage :
+                $"［{_preset.Name}］本轮练习结束。全队 {PracticeMistakes} 次失误，其中本人 {PracticePersonalMistakes} 次。";
+
         /// <summary>本场模拟的机制随机源。在加载选项、构建时间轴和执行节点时可用。</summary>
         protected internal Random Random { get; internal set; }
 

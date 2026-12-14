@@ -24,7 +24,10 @@ namespace Simulant.Simulation
         public virtual IReadOnlyList<ushort?> InitialMapEffects => Phase.MapEffectFlags;
         /// <summary>开始模拟时放置、停止时清除的本地场地标点；不需要标点时保持 null。</summary>
         public virtual WaymarkLayout Waymarks => null;
+        internal virtual WaymarkLayout GetInitialWaymarks(object snapshot) => Waymarks;
         public abstract string Description { get; }
+        internal virtual string CurrentDescription => Description;
+        internal virtual void RefreshOptionControls() { }
         /// <summary>占位预设设为 false，保留展示信息但禁止创建模拟会话。</summary>
         public virtual bool IsImplemented => true;
         /// <summary>此预设支持团灭后自动重开。</summary>

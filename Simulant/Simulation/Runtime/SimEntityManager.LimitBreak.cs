@@ -434,7 +434,7 @@ namespace Simulant.Simulation.Runtime
             return hits;
         }
 
-        private void ClearLimitBreakGauge()
+        internal void ClearLimitBreakGauge()
         {
             lock (_gate)
             {

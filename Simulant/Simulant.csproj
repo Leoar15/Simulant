@@ -11,9 +11,9 @@
 		<AppDesignerFolder>Properties</AppDesignerFolder>
 
 		<UseWindowsForms>true</UseWindowsForms>
-		<Version>0.5.0.0-solo-eden.1</Version>
+		<Version>0.5.0.0-tea-practice.11</Version>
 		<GenerateAssemblyInfo>true</GenerateAssemblyInfo>
-		<!-- 程序集和文件版本保持数字格式，产品版本保留单人绝伊甸后缀。 -->
+		<!-- 程序集和文件版本保持数字格式，产品版本区分本地绝本练习版。 -->
 		<GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
 		<GenerateAssemblyConfigurationAttribute>false</GenerateAssemblyConfigurationAttribute>
 		<GenerateAssemblyCopyrightAttribute>false</GenerateAssemblyCopyrightAttribute>

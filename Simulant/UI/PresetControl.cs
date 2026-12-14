@@ -90,12 +90,8 @@ namespace Simulant.UI
                 : "清理当前模拟，恢复本阶段场地和出生点，使用上一场的种子再次开始。");
             lblAuthor.Text = "作者 " + preset.Author;
             lblLastChanged.Text = preset.LastUpdated.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            rtbInfo.Text = preset.Description?.Trim() ?? string.Empty;
-            if (!preset.IsImplemented)
-                rtbInfo.AppendText(System.Environment.NewLine + "该预设尚未实现，暂不能开始模拟。");
-            rtbInfo.Visible = !string.IsNullOrWhiteSpace(rtbInfo.Text);
-
             RebuildOptions(preset);
+            RefreshOptionContext();
             UpdateButtons();
         }
 
@@ -143,9 +139,23 @@ namespace Simulant.UI
             optionsScroll.ResetScroll();
         }
 
+        private void RefreshOptionContext()
+        {
+            var description = _preset.CurrentDescription?.Trim() ?? string.Empty;
+            if (!_preset.IsImplemented)
+                description += System.Environment.NewLine + "该预设尚未实现，暂不能开始模拟。";
+            if (rtbInfo.Text != description)
+                rtbInfo.Text = description;
+            rtbInfo.Visible = !string.IsNullOrWhiteSpace(description);
+            _preset.RefreshOptionControls();
+        }
+
         private void SavePresetOptions()
         {
-            if (_host == null || _preset == null)
+            if (_preset == null)
+                return;
+            RefreshOptionContext();
+            if (_host == null)
                 return;
 
             try

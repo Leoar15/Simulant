@@ -5,13 +5,28 @@ using System;
 
 namespace Simulant.Content.U6a.Presets
 {
-    internal abstract class P7Preset : SimPresetBase
+    internal abstract class P7Preset : DsrGuidePreset
     {
         public override int TerritoryId => 968;
         public override string Author => "阿洛";
         public override DateTime LastUpdated => new DateTime(2026, 11, 27);
         public override PhaseData Phase => U6a.P7;
         public override int Level => 90;
+
+        internal override void RefreshOptionControls()
+        {
+            bool configurable = !MoogleSelected;
+            foreach (var option in Options)
+            {
+                if (option.PropertyName != nameof(P7ExerciseLogic.BaitOrder) &&
+                    option.PropertyName != nameof(P7完整Logic.FireStrategy) &&
+                    option.PropertyName != nameof(P7完整Logic.TowerGroups)) continue;
+                option.Control.Enabled = configurable;
+                option.Label.Enabled = configurable;
+                option.Control.Visible = configurable;
+                option.Label.Visible = configurable;
+            }
+        }
 
         protected static ComboBoxOption<int> PlayerOption()
             => new ComboBoxOption<int>(nameof(P7ExerciseLogic.PlayerSlot), "自身职能", 0, new Map<int>

@@ -1,3 +1,4 @@
+using Simulant.Core;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Mechanics;
 using Simulant.Simulation.Runtime;
@@ -41,20 +42,27 @@ namespace Simulant.Content.U6a.Presets
 
         protected void AddTrinity(SimTimeline timeline, int group, double firstHit, double earliest = 0)
         {
-            var firstBait = BaitSlot(BaitOrder, group);
+            var firstBait = BaitSlot(UseMoogleGuide ? TrinityOrder.MeleeRangedHealers : BaitOrder, group);
             var expectedTank = group % 2;
             var name = $"第 {group + 1} 组三剑一体";
             Vector2 front = default;
             timeline.At(Math.Max(earliest, firstHit - 3.8), () =>
             {
-                front = MainTankDirection;
+                front = UseMoogleGuide && group % 3 == 0 ? North : MainTankDirection;
+                if (UseMoogleGuide)
+                {
+                    Boss.FollowTopEnmity = EnmityFollowMode.FacingOnly;
+                    GameChat.SendEcho($"［莫古力·三剑一体］{Roles[firstBait]} 接第一刀，{Roles[firstBait+1]} 接第二刀，双坦两刀后换仇。");
+                }
                 var order = EntityManager.GetPartyEnmityOrder(Boss);
                 if (expectedTank != _self && order.FirstOrDefault() != Party[expectedTank])
                     EntityManager.UsePartyEnmityAction(Party[expectedTank], provoke: true, target: Boss);
                 foreach (var slot in Slots)
                 {
                     var hold = slot == firstBait || slot == firstBait + 1 ? firstHit + 0.12 : firstHit + 4.18;
-                    Move(slot, TrinityPoint(front, slot, firstBait), firstHit - 0.12, hold, urgent: true);
+                    var destination = UseMoogleGuide && slot < 2 ? MoogleTrinityTank(front, slot, group) :
+                        TrinityPoint(front, slot, firstBait);
+                    Move(slot, destination, firstHit - 0.12, hold, urgent: true);
                 }
             }, name + "调整双坦仇恨与首刀引导");
             timeline.At(firstHit + 0.12, () =>
@@ -71,6 +79,14 @@ namespace Simulant.Content.U6a.Presets
                 var helpers = group % 3 == 0 && pulse == 0 ? new[] { 2, 1, 3 } : new[] { 2, 1, 0 };
                 timeline.At(at, () => ResolveTrinity($"{name}／第 {pulse + 1} 刀", expectedTank, firstBait + pulse, helpers), name + "结算");
             }
+        }
+
+        internal static Vector2 MoogleTrinityTank(Vector2 front, int slot, int group)
+        {
+            // 死亡轮回后双坦在蓝塔，一仇原地接刀，二仇沿目标圈拉开。
+            if (group % 3 == 1)
+                return slot == group % 2 ? Relative(front, 0, 6.8f) : Relative(front, 6.8f, 0);
+            return Relative(front, slot == 0 ? -6.4f : 6.4f, -2.5f);
         }
 
         private readonly (int Stacks, double Until)[,] _trinityVulnerability = new (int, double)[2, 8];
@@ -92,6 +108,7 @@ namespace Simulant.Content.U6a.Presets
                 return new AreaMechanic(label, ActionArea.FromAction(actions[index]), point)
                 {
                     LockedSnapshot = snapshot,
+                    FailureSeverity = MechanicFailureSeverity.Warning,
                     Check = players => target == expected[index] ? AreaMechanic.CheckPartyAssignment(players, new[] { target }) :
                         index == 2 ? "引导以结算时离托尔丹最近的队员为准。" : "双坦需要按组交替一仇，防止同色易伤叠高。",
                     Visual = result =>

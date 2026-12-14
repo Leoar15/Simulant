@@ -29,21 +29,47 @@ namespace Simulant.Core.Environment
 
         public static void ClearWaymarks() => WriteWaymarks(null);
 
+        private static void SetPosition(ref MarkingController.FieldMarker marker, Vector3? position)
+        {
+            var p = position.GetValueOrDefault();
+            marker.Position = new Vector3(p.X, p.Z, p.Y);
+            marker.X = (int)(p.X * 1000);
+            marker.Y = (int)(p.Z * 1000);
+            marker.Z = (int)(p.Y * 1000);
+            marker.Active = position.HasValue ? (byte)1 : (byte)0;
+        }
+
+        // 只借用数字标。按实际场地快照还原，包括原来没有放标的情况。
+        internal sealed class TemporaryNumbers
+        {
+            private MarkingController.FieldMarker[] _saved;
+            internal bool Active => _saved != null;
+
+            internal void Show(Vector2[] points, int first, int end)
+            {
+                MarkingController.Instance.UpdateFieldMarkers(markers =>
+                {
+                    var numbers = markers.Slice(4, 4);
+                    if (_saved == null) _saved = numbers.ToArray();
+                    for (int i = 0; i < numbers.Length; i++)
+                        SetPosition(ref numbers[i], i >= first && i < end ? new Vector3(points[i], 0) : (Vector3?)null);
+                });
+            }
+
+            internal void Restore(bool sameWorld)
+            {
+                if (sameWorld && _saved != null)
+                    MarkingController.Instance.UpdateFieldMarkers(markers => _saved.AsSpan().CopyTo(markers.Slice(4,4)));
+                _saved = null;
+            }
+        }
+
         private static void WriteWaymarks(WaymarkLayout layout)
         {
             MarkingController.Instance.UpdateFieldMarkers(markers =>
             {
                 for (var slot = 0; slot < markers.Length; slot++)
-                {
-                    var position = layout?.Position(slot);
-                    var p = position.GetValueOrDefault();
-                    ref var marker = ref markers[slot];
-                    marker.Position = new Vector3(p.X, p.Z, p.Y);
-                    marker.X = (int)(p.X * 1000);
-                    marker.Y = (int)(p.Z * 1000);
-                    marker.Z = (int)(p.Y * 1000);
-                    marker.Active = position.HasValue ? (byte)1 : (byte)0;
-                }
+                    SetPosition(ref markers[slot], layout?.Position(slot));
             });
         }
     }

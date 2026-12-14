@@ -18,10 +18,12 @@ namespace Simulant.Content.U6a.Presets
     internal sealed class P7完整 : P7Preset
     {
         public override string Name => "P7 完整阶段";
-        public override string Description => "从异史终结开始，连续练习百京核爆剑、死亡轮回剑、十亿核爆剑及八组三剑一体。";
+        protected override string MoogleDescription => TrinityInstructions + "死亡轮回三轮均按 3/3/2 分组。狂暴左、右、后塔首轮 H1、H2、MT，次轮 D3、D4、ST。";
+        public override string Description => "从异史终结开始，连续练习百京核爆剑、死亡轮回剑、十亿核爆剑及八组三剑一体。可选练至无尽顿悟剑，按左、右、后顺序首轮 H1/H2/D1，次轮 D2/D3/D4，双坦留在塔外至狂暴。失误标记后继续。";
         public override Type SimLogicType => typeof(P7完整Logic);
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
+            GuideOption(),
             PlayerOption(),
             P71百京核爆剑.FireStrategyOption(),
             P72死亡轮回剑.TowerGroupsOption(),
@@ -97,9 +99,12 @@ namespace Simulant.Content.U6a.Presets
             }
 
             const double enrage = 219.828;
-            timeline.At(enrage, () => Play(BuildEnrage(enrage)), "无尽顿悟剑");
+            timeline.At(enrage, () => Play(BuildEnrage(enrage, MainTankDirection)), "无尽顿悟剑");
             if (PlayEnrage)
+            {
+                Finish(timeline, enrage + 18.2);
                 return timeline;
+            }
             timeline.At(222.722, () =>
             {
                 Boss.StopCasting();
@@ -115,10 +120,26 @@ namespace Simulant.Content.U6a.Presets
             return timeline;
         }
 
-        private SimTimeline BuildEnrage(double start)
+        private static readonly int[][] EnrageAssignments = { new[] { 2, 3, 4 }, new[] { 5, 6, 7 }, Array.Empty<int>() };
+        private static readonly int[][] MoogleEnrageAssignments = { new[] { 2, 3, 0 }, new[] { 6, 7, 1 }, Array.Empty<int>() };
+        private static readonly string[] TowerNames = { "左", "右", "后" };
+
+        internal static MechanicError CheckEnrageTower(int wave, int tower, IEnumerable<int> occupants)
+            => EvaluateEnrageTower(EnrageAssignments, wave, tower, occupants);
+
+        internal static MechanicError EvaluateEnrageTower(int[][] assignments, int wave, int tower, IEnumerable<int> occupants)
+        {
+            // 已轮完的岗位不再有踩塔任务。失误不剥夺其余队员练习后续塔的机会。
+            var assigned = assignments[wave];
+            var expected = assigned.Length == 0 ? Array.Empty<int>() : new[] { assigned[tower] };
+            var actual = occupants.Except(assignments.Take(wave).SelectMany(slots => slots));
+            var error = MechanicError.Fixed($"无尽顿悟剑／第 {wave + 1} 轮{TowerNames[tower]}塔", expected, actual);
+            return error.Missing.Count != 0 || error.Extra.Count != 0 ? error : null;
+        }
+
+        private SimTimeline BuildEnrage(double start, Vector2 front)
         {
             var timeline = new SimTimeline();
-            var front = MainTankDirection;
             var centers = TowerCenters(front);
             var actions = new[] { ActionId.无尽顿悟剑_左塔, ActionId.无尽顿悟剑_右塔, ActionId.无尽顿悟剑_后塔 };
             timeline.At(0, () =>
@@ -130,12 +151,16 @@ namespace Simulant.Content.U6a.Presets
             if (!PlayEnrage)
                 return timeline;
 
-            var firstSoakers = new[] { 2, 3, 4 };
-            var secondSoakers = new[] { 5, 6, 7 };
+            var assignments = UseMoogleGuide ? MoogleEnrageAssignments : EnrageAssignments;
+            var firstSoakers = assignments[0];
+            var secondSoakers = assignments[1];
             var spent = new HashSet<SimActor>();
 
             timeline.At(0.93, () =>
             {
+                GameChat.SendEcho(UseMoogleGuide ?
+                    "［莫古力·无尽顿悟剑］左、右、后塔首轮 H1/H2/MT，次轮 D3/D4/ST，D1、D2 留在塔外。" :
+                    "［无尽顿悟剑］左、右、后塔依次为首轮 H1/H2/D1、次轮 D2/D3/D4。双坦留在塔外。");
                 for (var i = 0; i < firstSoakers.Length; i++)
                     Move(firstSoakers[i], centers[i], start + 10.44, start + 10.90);
                 foreach (var slot in Slots.Except(firstSoakers))
@@ -146,7 +171,7 @@ namespace Simulant.Content.U6a.Presets
             {
                 var snapshot = PartySnapshot.Capture(Party);
                 for (var i = 0; i < centers.Length; i++)
-                    HitEnrageTower(snapshot, i, actions[i]);
+                    HitEnrageTower(snapshot, i, actions[i], 0);
             }, "无尽顿悟剑三塔结算");
             timeline.At(10.8, () =>
             {
@@ -164,7 +189,7 @@ namespace Simulant.Content.U6a.Presets
                 {
                     var snapshot = PartySnapshot.Capture(Party);
                     for (var i = 0; i < centers.Length; i++)
-                        if (!HitEnrageTower(snapshot, i, ActionId.无尽顿悟剑_塔内攻击))
+                        if (!HitEnrageTower(snapshot, i, ActionId.无尽顿悟剑_塔内攻击, final ? 2 : 1))
                             empty.Add(i);
                 }, "无尽顿悟剑塔内攻击");
                 timeline.At(timing.Blast, () =>
@@ -172,19 +197,17 @@ namespace Simulant.Content.U6a.Presets
                     var survivors = Party.Where(actor => !spent.Contains(actor)).ToArray();
                     foreach (var i in empty)
                         PointEffect(i, ActionId.无尽顿悟剑_狂暴, centers[i], survivors);
-                    if (empty.Count != 0)
-                        spent.UnionWith(survivors.Where(actor => !actor.JudgementInvulnerable));
-                    if (final)
-                        throw new SimMechanicFailedException("无尽顿悟剑狂暴");
                 }, "无尽顿悟剑漏塔结算");
             }
             return timeline;
 
-            bool HitEnrageTower(PartySnapshot snapshot, int tower, ActionId action)
+            bool HitEnrageTower(PartySnapshot snapshot, int tower, ActionId action, int wave)
             {
-                // 99999 伤害按实际踩塔者结算。倒下的队员不计入后续波次。
-                var hits = snapshot.InArea(ActionArea.FromAction(action), centers[tower])
-                    .Select(member => member.Actor).Where(actor => !spent.Contains(actor)).ToArray();
+                var occupants = snapshot.InArea(ActionArea.FromAction(action), centers[tower]).ToArray();
+                var error = EvaluateEnrageTower(assignments, wave, tower, occupants.Select(member => member.Slot));
+                if (error != null)
+                    Report(error);
+                var hits = occupants.Select(member => member.Actor).Where(actor => !spent.Contains(actor)).ToArray();
                 PointEffect(tower, action, centers[tower], hits);
                 spent.UnionWith(hits.Where(actor => !actor.JudgementInvulnerable));
                 return hits.Length != 0;
@@ -193,11 +216,16 @@ namespace Simulant.Content.U6a.Presets
 
         private void RestoreOpeningMusic()
         {
-            if (_openingMusic && _world == _host.WorldGeneration)
+            if (_openingMusic && _world == _host.WorldGeneration &&
+                Session.IsCurrentWorld && Session.Result != SimSessionResult.ZoneChanged)
                 _host.EnvironmentService.SetBgm(U6a.P7.BGM);
             _openingMusic = false;
         }
 
-        protected override void OnStop() => RestoreOpeningMusic();
+        protected override void OnStop()
+        {
+            try { RestoreOpeningMusic(); }
+            finally { base.OnStop(); }
+        }
     }
 }

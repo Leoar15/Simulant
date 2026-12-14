@@ -16,10 +16,12 @@ namespace Simulant.Content.U6a.Presets
     internal sealed class P72死亡轮回剑 : P7Preset
     {
         public override string Name => "P7-2 死亡轮回剑（三塔）";
+        protected override string MoogleDescription => "以首领面向分左右，两侧各一名治疗和两名输出，双坦在后，三轮均为 3/3/2。" + TrinityInstructions;
         public override string Description => "练习钢铁或月环中进入三塔，保持站位分摊连击，之后接两次三剑一体。";
         public override Type SimLogicType => typeof(死亡轮回剑Logic);
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
+            GuideOption(),
             PlayerOption(),
             TowerGroupsOption(),
             new ComboBoxOption<int>(nameof(死亡轮回剑Logic.TowerOccurrence), "死亡轮回剑轮次", 1,
@@ -92,7 +94,7 @@ namespace Simulant.Content.U6a.Presets
                 _offset = offset;
                 _occurrence = occurrence;
                 _front = front;
-                _groups = groups;
+                _groups = fight.UseMoogleGuide ? AkhMornGroups.ThreeThreeTwo : groups;
             }
 
             internal SimTimeline Build()
@@ -122,6 +124,8 @@ namespace Simulant.Content.U6a.Presets
                 }, name + "本体与三塔读条");
                 timeline.At(0.94, () =>
                 {
+                    if (_fight.UseMoogleGuide)
+                        GameChat.SendEcho("［莫古力·死亡轮回］按首领面向，左塔 H1/D1/D3，右塔 H2/D2/D4，后塔双坦。钢铁后向内挪一步。");
                     for (var i = 0; i < centers.Length; i++)
                     {
                         var direction = Vector2.Normalize(centers[i] - Center);
@@ -130,6 +134,16 @@ namespace Simulant.Content.U6a.Presets
                             _fight.Move(slot, safe, _offset + 6.47, _offset + 6.75 + count * 1.07, 0.45f);
                     }
                 }, name + "分组进入安全半侧塔");
+                if (_fight.UseMoogleGuide && !ice)
+                    timeline.At(6.92, () =>
+                    {
+                        for (int i = 0; i < centers.Length; i++)
+                        {
+                            var inner = centers[i] - Vector2.Normalize(centers[i] - Center);
+                            foreach (int slot in assignments[i])
+                                _fight.Move(slot, inner, _offset + 8.45, _offset + 6.75 + count * 1.07, .22f, urgent: true);
+                        }
+                    }, name + "钢铁后向塔内侧靠拢");
                 timeline.At(5.99, () => _fight.BossEffect(ActionId.死亡轮回剑_读条, _front), name + "读条结算");
                 if (!shared)
                 {
@@ -164,6 +178,7 @@ namespace Simulant.Content.U6a.Presets
                     return new AreaMechanic(label, ActionArea.FromAction(actions[index]), point)
                     {
                         RequiredPlayers = expected.Length,
+                        FailureSeverity = MechanicFailureSeverity.Warning,
                         Check = participants => AreaMechanic.CheckPartyAssignment(participants, expected),
                         Visual = result => _fight.PointEffect(helpers[index], result.Participants.Count == 0 ? ActionId.死亡轮回剑_漏塔 : actions[index],
                             point, result.Participants.Count == 0 ? _fight.Party : result.HitActors),

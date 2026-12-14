@@ -4,6 +4,7 @@ using Simulant.Simulation;
 using Simulant.Simulation.Geometry;
 using Simulant.Simulation.Mechanics;
 using Simulant.Simulation.Options;
+using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Timeline;
 using System;
 using System.Collections.Generic;
@@ -16,10 +17,12 @@ namespace Simulant.Content.U6a.Presets
     internal sealed class P71百京核爆剑 : P7Preset
     {
         public override string Name => "P7-1 百京核爆剑（地火）";
+        protected override string MoogleDescription => "地火从背面两步走，MT 左出、ST 右出。" + TrinityInstructions;
         public override string Description => "练习三向地火、钢铁月环、两次接刀。";
         public override Type SimLogicType => typeof(百京核爆剑Logic);
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>
         {
+            GuideOption(),
             PlayerOption(),
             FireStrategyOption(),
             BaitOrderOption()
@@ -70,7 +73,7 @@ namespace Simulant.Content.U6a.Presets
                 _fight = fight;
                 _offset = offset;
                 _occurrence = occurrence;
-                _front = front;
+                _front = fight.UseMoogleGuide ? North : front;
                 _strategy = strategy;
             }
 
@@ -80,10 +83,17 @@ namespace Simulant.Content.U6a.Presets
                 var ice = _fight.Ice();
                 var directions = Enumerable.Range(0, 3).Select(_ => _fight.Random.Next(8)).ToArray();
                 var volleys = P71百京核爆剑Plan.Blasts(_front, directions);
-                var route = P71百京核爆剑Plan.Find(_front, directions, ice, _strategy, volleys);
+                var route = _fight.UseMoogleGuide ? P71百京核爆剑Plan.MoogleRoute(_front, ice) :
+                    P71百京核爆剑Plan.Find(_front, directions, ice, _strategy, volleys);
                 var name = $"第 {_occurrence} 轮百京核爆剑";
                 timeline.At(0, () =>
                 {
+                    if (_fight.UseMoogleGuide)
+                    {
+                        _fight.Boss.FollowTopEnmity = EnmityFollowMode.Disabled;
+                        _fight.Boss.FaceNetwork(Heading(North));
+                        GameChat.SendEcho("［莫古力·地火］以 A 为正面，贴后火边缘。一火后进后火中心，二火后去 C，三火后 MT 左出、ST 右出。");
+                    }
                     _fight.CastBoss(ActionId.百京核爆剑_读条, 5.7f, _front);
                     for (var i = 0; i < 3; i++)
                     {
