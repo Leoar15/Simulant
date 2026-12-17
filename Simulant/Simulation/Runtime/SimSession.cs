@@ -47,6 +47,7 @@ namespace Simulant.Simulation.Runtime
         private long _wipeStartedAt;
 
         public int RandomSeed { get; }
+        internal Multiplayer.DsrRound LinkedRound { get; set; }
         /// <summary>整串自动重开共用的选项快照。</summary>
         internal object OptionsSnapshot { get; }
         internal PhaseData InitialPhase { get; }
@@ -196,6 +197,14 @@ namespace Simulant.Simulation.Runtime
                     // 行为来自插件全局配置；每次模拟取独立快照，不受窗口编辑或预设切换影响。
                     _entityManager.PlayerBehavior = _host.Configuration.SimulatedParty.Copy();
                     _entityManager.SelfJudgementAdvance = _host.Configuration.SimLatency;
+                    if (LinkedRound != null)
+                    {
+                        _entityManager.SelfJudgementAdvance = 0;
+                        _entityManager.PlayerBehavior = new SimActorBehaviorOptions
+                        {
+                            AttackTarget = false, IdleRadius = 0, RouteAngleDegrees = 0, DelayArrival = false
+                        };
+                    }
                     _logic.Prepare();
 
                     _initialMapEffects = _preset.GetInitialMapEffects(OptionsSnapshot);

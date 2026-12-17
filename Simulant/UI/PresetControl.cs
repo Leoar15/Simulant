@@ -34,6 +34,7 @@ namespace Simulant.UI
         public PresetControl()
         {
             InitializeComponent();
+            ConfigureRoomButton();
             _optionEditor = new OptionEditor(tableOptions, toolTip);
             optionsScroll.SetContent(optionsContent);
             _optionEditor.ValueChanged += SavePresetOptions;
@@ -55,6 +56,7 @@ namespace Simulant.UI
 
             Disposed += (sender, e) =>
             {
+                _roomWindow?.Dispose();
                 CloseQuickControls();
                 StopCurrentSession();
             };
@@ -70,6 +72,7 @@ namespace Simulant.UI
 
         internal void LoadPreset(SimPresetBase preset)
         {
+            _roomWindow?.Close();
             StopCurrentSession();
 
             if (!ReferenceEquals(_preset, preset))
@@ -97,6 +100,7 @@ namespace Simulant.UI
 
         internal void ClearPreset()
         {
+            _roomWindow?.Close();
             StopCurrentSession();
 
             _preset = null;
@@ -155,6 +159,7 @@ namespace Simulant.UI
             if (_preset == null)
                 return;
             RefreshOptionContext();
+            _roomWindow?.RefreshSummary();
             if (_host == null)
                 return;
 
@@ -188,6 +193,7 @@ namespace Simulant.UI
 
         private async Task StartCurrentSessionAsync(bool retry)
         {
+            if (RoomActive) return;
             var preset = _preset;
             if (_host == null || preset?.IsImplemented != true)
                 return;
@@ -357,11 +363,17 @@ namespace Simulant.UI
             _displayedReadyToRetry = CanRetry;
 
             _host?.LogVerbose($"UpdateButtons: hasHost = {hasHost}, hasPreset = {hasPreset}, isRunning = {isRunning}");
-            btnStart.Enabled = hasHost && hasPreset && _preset.IsImplemented && _displayedReadyToStart;
+            bool dsr = Multiplayer.DsrSettings.Supports(_preset);
+            _roomButton.Visible = dsr;
+            lblCurrentPreset.Visible = !dsr;
+            _roomButton.Text = RoomActive ? "查看联机房间" : "绝龙诗联机";
+            tableOptions.Enabled = !RoomActive;
+            btnStart.Enabled = !RoomActive && hasHost && hasPreset && _preset.IsImplemented && _displayedReadyToStart;
             btnRetry.Enabled = btnStart.Enabled && _displayedReadyToRetry;
             btnEnd.Enabled = hasHost && (isRunning || hasPendingCleanup || _preparingStart);
             lblRunState.Text = !hasPreset ? string.Empty : _preparingStart ? "准备下一轮" :
-                isRunning ? "模拟中" : hasPendingCleanup ? "等待清理" : btnStart.Enabled ? "可开始" : "等待就绪";
+                isRunning ? (RoomActive ? "联机中" : "模拟中") : hasPendingCleanup ? "等待清理" :
+                RoomActive ? "房间内" : btnStart.Enabled ? "可开始" : "等待就绪";
             lblRunState.ForeColor = _preparingStart ? WorkbenchTheme.Muted :
                 hasPendingCleanup ? WorkbenchTheme.Yellow :
                 isRunning || btnStart.Enabled ? WorkbenchTheme.Accent : WorkbenchTheme.Muted;

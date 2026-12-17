@@ -225,7 +225,7 @@ namespace Simulant.Simulation.Runtime
                 {
                     var actor = state.Actor;
 
-                    if (!actor.IsActive)
+                    if (!actor.IsActive || actor.IsRemoteParticipant)
                         continue;
 
                     if (actor.MovementLocked)

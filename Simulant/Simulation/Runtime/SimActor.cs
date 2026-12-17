@@ -22,6 +22,8 @@ namespace Simulant.Simulation.Runtime
         internal SimActorBehaviorController BehaviorController { get; set; }
         internal SimActorBehaviorController BossBehaviorController { get; set; }
         internal bool MovementLocked { get; set; }
+        // Only a spawned party member belonging to the current linked attempt may be driven remotely.
+        internal bool IsRemoteParticipant { get; set; }
 
         internal SimActor(Character entity, SimEntityManager manager, SimMovementController movement)
         {
@@ -370,6 +372,7 @@ namespace Simulant.Simulation.Runtime
         public void FaceNetwork(float heading)
         {
             EnsureActive();
+            if (IsRemoteParticipant) return;
 
             if (float.IsNaN(heading) || float.IsInfinity(heading))
                 throw new ArgumentOutOfRangeException(nameof(heading), "朝向必须为有限数。");

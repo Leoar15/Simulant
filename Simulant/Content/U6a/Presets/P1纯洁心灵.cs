@@ -32,7 +32,7 @@ namespace Simulant.Content.U6a.Presets
     [PhaseSelectionOrder(1.3)]
     internal sealed class P1苍穹骑士全程 : P1纯洁心灵
     {
-        public override string Name=>"P1 苍穹骑士（连续走位全程）";
+        public override string Name=>"P1 完整阶段（苍穹骑士）";
         protected override string MoogleDescription => KnightsInstructions +
             "三次打断依次由 ST、D3 和 MT 负责。看斧骑读条躲钢铁或月环，最后至圣后双骑退场。" + HeartInstructions;
         public override string Description=>"同一支队伍从盾击、多维空间斩、冲锋和四对锁链，连续走到空间牢狱、四轮双光翼和最后两处刻印。仅空间牢狱拉人时重置站位。本练习不模拟双骑同步击杀、治疗量及纯洁心灵的血量门槛。";

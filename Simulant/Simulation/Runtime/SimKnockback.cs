@@ -84,7 +84,7 @@ namespace Simulant.Simulation.Runtime
                 beforeMovement?.Invoke();
                 foreach (var hit in hits)
                 {
-                    if (!hit.Actor.IsActive)
+                    if (!hit.Actor.IsActive || hit.Actor.IsRemoteParticipant)
                         continue;
                     if (suspendFor > 0)
                         hit.Actor.SuspendBehavior(suspendFor);

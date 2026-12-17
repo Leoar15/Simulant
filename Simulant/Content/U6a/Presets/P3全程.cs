@@ -26,7 +26,7 @@ namespace Simulant.Content.U6a.Presets
     [PhaseSelectionOrder(3.4)]
     internal sealed class P3尼德霍格全程 : P3练习
     {
-        public override string Name => "P3 尼德霍格（阶段连续走位）";
+        public override string Name => "P3 完整阶段（尼德霍格）";
         protected override string MoogleDescription => DiveInstructions + "第三轮龙炮锁向后 MT 朝北引两次直线普攻，其他人让开。" + TowerInstructions;
         public override string Description => "约两分钟，从灭绝之诗、三轮堕天、两次内外、四方人数塔一路练到武神枪、双追魂炮、南向腾龙枪和狂暴读条结束。Westhogg；奶远留塔，坦克与近战补位。开场及末段按 MT 判直线普攻，末轮堕天重叠的两次普攻仅演出。无真实伤害、仇恨变化、减伤或输出门槛；不含转 P4。";
         public override Type SimLogicType => typeof(P3尼德霍格全程逻辑);
@@ -223,11 +223,11 @@ namespace Simulant.Content.U6a.Presets
                 if(_botGoal[tank]!=job)
                 {
                     _botGoal[tank]=job;
-                    if(tank!=PlayerSlot-1)
+                    if(tank!=PlayerSlot-1 && !Party[tank].IsRemoteParticipant)
                         Party[tank].FollowForMechanic(()=>SimPosition.Ellipse(pos,0.05f),Origin+_shift+P3LatePlan.SoulsHit+0.2);
                 }
                 if(held>=0) continue;
-                if(tank!=PlayerSlot-1)
+                if(tank!=PlayerSlot-1 && !Party[tank].IsRemoteParticipant)
                 {
                     if(_holders[job]>=2 && P3LatePlan.TouchesTether(Party[tank].Pos,SourcePos(job),Party[_holders[job]].Pos))
                         TakeTether(job,tank);

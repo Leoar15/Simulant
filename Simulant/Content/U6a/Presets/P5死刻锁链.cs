@@ -114,7 +114,8 @@ namespace Simulant.Content.U6a.Presets
             if (!IsStage) SetDothScenery(DsrStageScenery.Wrath);
             if (Full) { PrepareFullActors(); return; }
             _mirror = UseMoogleGuide || Random.Next(2) == 0;
-            _slots = DothPlan.Assign(Random, PlayerSlot - 1, MyMark, _mirror);
+            // Assign places the selected player first, including on random draws.
+            _slots = DothPlan.Assign(Random, Session.LinkedRound == null ? PlayerSlot - 1 : 0, MyMark, _mirror);
             ChooseGazeSources();
             var ready = WhenAllActorsReady(4, () => Scheduler.ScheduleAfter(0.4, Begin, "死刻实体就绪"));
             Spawn(12602, 3639, DothPlan.Center, a => _knight = a, ready);

@@ -97,7 +97,7 @@ namespace Simulant.Content.U6a.Presets
         private void Begin()
         {
             _origin=Scheduler.ElapsedSeconds;
-            for(int s=0;s<8;s++)if(!IsStage || s!=PlayerSlot-1)Party[s].Pos=_p.Cluster(P6WrothPlan.C,s);
+            for(int s=0;s<8;s++)if(!IsStage || (s!=PlayerSlot-1 && !Party[s].IsRemoteParticipant))Party[s].Pos=_p.Cluster(P6WrothPlan.C,s);
             var tl=new SimTimeline();
             Append(tl);
             Scheduler.PlayAt(tl,_origin,_origin);

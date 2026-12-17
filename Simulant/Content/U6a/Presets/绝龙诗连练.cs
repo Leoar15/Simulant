@@ -14,7 +14,7 @@ using System.Threading;
 namespace Simulant.Content.U6a.Presets
 {
     [PhaseSelectionOrder(0.9)]
-    internal sealed class 绝龙诗连练 : DsrPracticePreset
+    internal class 绝龙诗连练 : DsrPracticePreset
     {
         public override PhaseData Phase => U6a.P1;
         public override string Name => "绝龙诗 P1–P6 重点机制连练";
@@ -32,7 +32,7 @@ namespace Simulant.Content.U6a.Presets
             new ComboBoxOption<int>("RetryMode","团灭后起点",0,new Map<int> { [0]="刚才失败的练习",[1]="最初选定的阶段" }),
             new ComboBoxOption<int>("Scenery","实机布景（待国服验证）",0,new Map<int>{[0]="维持原显示",[1]="按机制切换；停止后回门神布景"})
         };
-        private int Read(string property) => ((ComboBoxOption<int>)Options.Single(o => o.PropertyName == property)).GetValue();
+        protected int Read(string property) => ((ComboBoxOption<int>)Options.Single(o => o.PropertyName == property)).GetValue();
         internal override object CaptureOptions(PluginHost host) => new DsrRouteProgress(Read("PlayerSlot"),Read("StartPhase"),Read("SinglePhase"),Read("RetryMode"),Read("Scenery"), MoogleSelected);
         internal override PhaseData GetInitialPhase(object snapshot) => snapshot is DsrRouteProgress state
             ? DsrRoutePlan.MakePreset(state.AttemptStart, state.Slot).Phase : Phase;
@@ -42,6 +42,49 @@ namespace Simulant.Content.U6a.Presets
             if (!state.Moogle) return Waymarks;
             return DsrRoutePlan.PhaseOf(state.AttemptStart) == 1 ? Knights : MainArena;
         }
+    }
+
+    // Fixed-phase routes reuse the shared party, chapter barrier and score accumulator.
+    internal abstract class 单阶段连练 : 绝龙诗连练
+    {
+        internal int PhaseNumber { get; }
+        protected 单阶段连练(int number)
+        {
+            PhaseNumber = number;
+            Options.RemoveAll(o => o.PropertyName == "StartPhase" || o.PropertyName == "SinglePhase" || o.PropertyName == "RetryMode");
+            Options[0] = new ComboBoxOption<bool>("UseMoogleGuide", "攻略", true,
+                new Map<bool> { [true] = "莫古力" });
+        }
+        internal override object CaptureOptions(PluginHost host) =>
+            new DsrRouteProgress(Read("PlayerSlot"), PhaseNumber, 1, 1, Read("Scenery"), true);
+        protected override string MoogleDescription => Description + " 共用小队，段间准备五秒。失误标叉继续，结束后汇总并停在本阶段。";
+    }
+
+    [PhaseSelectionOrder(2.01)]
+    internal sealed class P2完整 : 单阶段连练
+    {
+        public P2完整() : base(2) {}
+        public override PhaseData Phase => U6a.P2;
+        public override string Name => "P2 完整阶段（骑神）";
+        public override string Description => "雷枪前后半、天踵与顺劈、圣杖双剑双眼、冰火陨石、双塔及万物终结。";
+    }
+
+    [PhaseSelectionOrder(4.01)]
+    internal sealed class P4完整 : 单阶段连练
+    {
+        public P4完整() : base(4) {}
+        public override PhaseData Phase => U6a.P4;
+        public override string Name => "P4 完整阶段（龙眼与回溯）";
+        public override string Description => "接球换线、四轮幻象冲，接回溯救援、坦克 LB3、光翼闪与长枪转火。";
+    }
+
+    [PhaseSelectionOrder(5.01)]
+    internal sealed class P5完整 : 单阶段连练
+    {
+        public P5完整() : base(5) {}
+        public override PhaseData Phase => U6a.P5;
+        public override string Name => "P5 完整阶段（伪典骑神）";
+        public override string Description => "一运旋风冲、天踵与顺劈、二运死刻、双眼击退、八陨石与古代爆震至骑神求饶。";
     }
 
     internal static class DsrRoutePlan
@@ -267,7 +310,12 @@ namespace Simulant.Content.U6a.Presets
                 child.PracticePersonalMistakes + PracticePersonalMistakes - _recordedPersonalMistakes);
             _recordedRouteMistakes = PracticeMistakes;
             _recordedPersonalMistakes = PracticePersonalMistakes;
-            if(next.Value>=0) { Queue(next.Value,false); return; }
+            if(next.Value>=0)
+            {
+                if (Session.LinkedRound == null) Queue(next.Value,false);
+                else Session.LinkedRound.WaitForChapter(Session,Scheduler,next.Value+1,()=>Queue(next.Value,false));
+                return;
+            }
             if(!Session.TrySetResult(SimSessionResult.Cleared)) return;
             GameChat.SendEcho(_progress.Completion());
             FinishTimeline();

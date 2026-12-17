@@ -1,0 +1,152 @@
+#requires -Version 5.1
+# Run under x64 Windows PowerShell -STA with the build output and its ACT references.
+[CmdletBinding()]param([Parameter(Mandatory=$true)][string]$AssemblyPath, [string]$Preview)
+$ErrorActionPreference='Stop'
+Add-Type -AssemblyName System.Windows.Forms
+$a=[Reflection.Assembly]::LoadFrom((Resolve-Path -LiteralPath $AssemblyPath).Path)
+$ins=[Reflection.BindingFlags]'Instance,NonPublic,Public'
+$static=[Reflection.BindingFlags]'Static,NonPublic,Public'
+$cfg=$a.GetType('Simulant.Multiplayer.DsrSettings',$true)
+$room=$a.GetType('Simulant.Multiplayer.DsrTransport',$true)
+$round=$a.GetType('Simulant.Multiplayer.DsrRound',$true)
+$pc=$a.GetType('Simulant.UI.PresetControl',$true)
+$base=$a.GetType('Simulant.Content.U6a.Presets.DsrGuidePreset',$true)
+$presets=@($a.GetTypes() | Where-Object { !$_.IsAbstract -and $base.IsAssignableFrom($_) })
+if($presets.Count -ne 29){throw 'Expected 29 DSR presets'}
+$editor=[Activator]::CreateInstance($pc)
+function Get-TestSettings($preset){
+    $cfg.GetConstructors($ins)[0].Invoke([object[]]@($preset))
+}
+function Set-TestOption($preset,$key,$value){
+    $opt=$preset.Options | Where-Object PropertyName -eq $key
+    $opt.GetType().GetMethod('RestoreValue',$ins).Invoke($opt,[object[]]@([string]$value))
+}
+$hashes=@{}
+$count=0
+try {
+    foreach($t in $presets){
+        $p=[Activator]::CreateInstance($t)
+        $pc.GetMethod('LoadPreset',$ins).Invoke($editor,[object[]]@($p))
+        if(!$cfg.GetMethod('Supports',$static).Invoke($null,[object[]]@($p))){throw "Unsupported $t"}
+        $guide=$p.Options|Where-Object PropertyName -eq 'UseMoogleGuide'
+        for($g=0;$g -lt $guide.Control.Items.Count;$g++){
+            $guide.Control.SelectedIndex=$g
+            $key=$null
+            foreach($slot in 1..8){
+                Set-TestOption $p PlayerSlot $slot
+                if ($t.BaseType.GetProperty('PhaseNumber',$ins)) {
+                    $phase=$t.BaseType.GetProperty('PhaseNumber',$ins).GetValue($p)
+                    $state=$t.GetMethod('CaptureOptions',$ins).Invoke($p,[object[]]@(,$null))
+                    $st=$state.GetType()
+                    $first=$st.GetField('First',$ins).GetValue($state)
+                    $last=$st.GetField('Last',$ins).GetValue($state)
+                    if ($phase -notin 2,4,5 -or $last -ne $first+1) {throw 'Wrong single-phase bounds'}
+                    foreach($idx in $first..$last){
+                        $child=$st.GetMethod('Chapter',$ins).Invoke($state,[object[]]@($idx))
+                        if ($child.Phase -ne $p.Phase) {throw 'Phase mismatch'}
+                        $childSlot=$child.Options | Where-Object PropertyName -eq 'PlayerSlot'
+                        if(($childSlot.GetType().GetMethods($ins) | Where-Object { $_.Name -eq 'GetValue' -and !$_.IsGenericMethod }).Invoke($childSlot,$null) -ne $slot){throw 'Lost role'}
+                        $next=$st.GetMethod('Finish',$ins).Invoke($state,[object[]]@($idx))
+                        if (($idx -eq $first -and $next -ne $last) -or ($idx -eq $last -and $next -ne -1)){throw 'Route did not stop correctly'}
+                    }
+                }
+                $settings=Get-TestSettings $p
+                if($cfg.GetField('Slot',$ins).GetValue($settings) -ne $slot){throw 'Role mismatch'}
+                $digest=$cfg.GetField('Config',$ins).GetValue($settings)
+                if(!$key){$key=$digest}
+                if($key -ne $digest){throw "Hash depends on local slot: $t"}
+                $count++
+            }
+            if($hashes.ContainsKey($key)){throw "Conflicting preset fingerprints: $t"}
+            if($g -eq 1){
+                foreach($option in $p.Options){
+                    if($option.PropertyName -in @('BaitOrder','FireStrategy','TowerGroups')){
+                        $option.Control.SelectedIndex=$option.Control.Items.Count-1
+                        $after=$cfg.GetField('Config',$ins).GetValue((Get-TestSettings $p))
+                        if($after -ne $key){throw "Invisible P7 options changed config for $t"}
+                    }
+                }
+            }
+            $hashes[$key]=$t.Name
+        }
+        $personal=$p.Options | Where-Object PropertyName -in @('MyDuty','Mark','MyDoom','MyMark','MyNumber','Duty','SwordDuty','SecondMark','InterruptTask')
+        foreach($opt in $personal){
+            $opt.Control.SelectedIndex=1
+            $refused=$false
+            try { $null=Get-TestSettings $p } catch { $refused=$true }
+            if(!$refused){throw "Forced assignment was accepted on $t"}
+            $opt.Control.SelectedIndex=0
+        }
+    }
+    $windowType=$pc.GetNestedType('DsrWindow',[Reflection.BindingFlags]'NonPublic')
+    $window=$windowType.GetConstructors($ins)[0].Invoke([object[]]@($editor))
+    try {
+        $window.CreateControl()
+        $window.PerformLayout()
+        if($Preview){
+            $body=$window.Controls[0]
+            $create=[Windows.Forms.Control].GetMethod('CreateControl',$ins,$null,[type[]]@([bool]),$null)
+            $create.Invoke($window,[object[]]@($true))
+            $body.PerformLayout()
+            $bmp=[Drawing.Bitmap]::new($body.Width,$body.Height)
+            try { $body.DrawToBitmap($bmp,$body.ClientRectangle);$bmp.Save($Preview,[Drawing.Imaging.ImageFormat]::Png) }
+            finally { $bmp.Dispose() }
+        }
+    } finally {$window.Dispose()}
+    if($count -ne 432){throw "Incomplete coverage: $count"}
+    "PASS 29 presets, $($hashes.Count) strategy combinations, $count role selections, solo overrides rejected, UI initialized."
+} finally {$editor.Dispose()}
+
+function Read-DsrEvent($peer,$prefix){
+    $values=[object[]]@( $null )
+    $clock=[Diagnostics.Stopwatch]::StartNew()
+    while(!$room.GetMethod('TryRead',$ins).Invoke($peer,$values)){
+        if($clock.ElapsedMilliseconds -gt 4000){throw "Missing control event: $prefix"}
+        Start-Sleep -Milliseconds 8
+    }
+    if(!$values[0].StartsWith($prefix)){throw "Unexpected control event $($values[0])"}
+    return $values[0]
+}
+$addr=[Net.IPAddress]::Loopback
+foreach ($n in 2,8) {
+    $secret=$room.GetMethod('NewCode',$static).Invoke($null,$null)
+    $peers=@()
+    $controllers=@()
+    $mask=(1 -shl ($n+1))-2
+    try {
+        $port=0
+        foreach($slot in 1..$n) {
+            $f=if ($slot -eq 1) {'Host'}else{'Join'}
+            $peer=$room.GetMethod($f,$static).Invoke($null,[object[]]@($addr,$port,$secret,$slot,$key))
+            $port=$room.GetProperty('Port',$ins).GetValue($peer)
+            $peers+=$peer
+        }
+        $room.GetMethod('BeginProbe',$ins).Invoke($peers[0],$null)
+        foreach($slot in 1..$n){
+            $peer=$peers[$slot-1]
+            $null=Read-DsrEvent $peer "PREPARE 1 0 $mask"
+            $ctl=$round.GetConstructors($ins)[0].Invoke([object[]]@($peer,1,$slot,$mask))
+            $controllers+=$ctl
+            $room.GetMethod('Ready',$ins).Invoke($peer,[object[]]@(1))
+        }
+        foreach($slot in 1..$n){
+            $null=Read-DsrEvent $peers[$slot-1] "GO 1"
+            $round.GetField('Go',$ins).SetValue($controllers[$slot-1],$true)
+        }
+        foreach($tick in 1..40) {
+            foreach($ctl in $controllers) { $round.GetMethod('Probe',$ins).Invoke($ctl,$null) }
+            Start-Sleep -Milliseconds 32
+        }
+        foreach($slot in 1..$n){
+            $null=Read-DsrEvent $peers[$slot-1] "END 1 "
+            if ($round.GetField('Seen',$ins).GetValue($controllers[$slot-1]) -ne $mask){throw 'Incomplete poses'}
+        }
+        $room.GetMethod('Begin',$ins).Invoke($peers[0],$null)
+        $msg=Read-DsrEvent $peers[0] "PREPARE 2 "
+        if($msg.Split(' ')[2] -eq 0){throw 'Real practice selected a probe seed'}
+        foreach($i in 1..($n-1)){ $null=Read-DsrEvent $peers[$i] $msg }
+        $room.GetMethod('Abort',$ins).Invoke($peers[0],[object[]]@(2))
+        foreach($peer in $peers){$null=Read-DsrEvent $peer 'END 2 '}
+        "PASS actual DLL: $n peers received one another's synthetic poses, then entered and cancelled normal preparation."
+    } finally {foreach($peer in $peers){$peer.Dispose()}}
+}

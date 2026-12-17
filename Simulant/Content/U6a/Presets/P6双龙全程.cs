@@ -17,7 +17,7 @@ namespace Simulant.Content.U6a.Presets
     internal sealed class P6双龙全程 : DsrPracticePreset
     {
         public override PhaseData Phase => U6a.P6;
-        public override string Name => "P6 双龙全程（冰火线、传毒、圣翼与俯冲）";
+        public override string Name => "P6 完整阶段（双龙全程或分段）";
         public override Type SimLogicType => typeof(P6双龙逻辑);
         public override string Description => "第一次冰火线换位消冰火，第二次保留属性吃反色俯冲。首毒 DPS → MT → ST → D1/D2 → 另一近战。前三传场中，四传北墙。";
         protected override string MoogleDescription => Description +
@@ -94,7 +94,7 @@ namespace Simulant.Content.U6a.Presets
                 EntityManager.SetPartyEnmity(_white, false, 60, 100, 3, 6, 3, 10, 3, 10);
             }
             for (int i=0; i<8; ++i)
-                if (!IsStage || i != PlayerSlot - 1)
+                if (!IsStage || (i != PlayerSlot - 1 && !Party[i].IsRemoteParticipant))
                     Party[i].Pos = Center + new Vector2((i%4 - 1.5f)*.65f, i<4 ? -.8f : .8f);
             var tl = new SimTimeline();
             Append(tl);

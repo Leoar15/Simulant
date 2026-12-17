@@ -1,8 +1,10 @@
 # 仿生石 · Simulant
 
-## 单人练习版 .11
+## 绝龙诗联机试用版 .11-online.2
 
-本版基于 [akitokunnn/Simulant 的 74e1c06](https://github.com/akitokunnn/Simulant/tree/74e1c0673f74f8877e0c4bacdf9e4bab0db54c58)，保留单人绝伊甸，新增以下走位练习。产品版本为 `0.5.0.0-tea-practice.11`。
+P1 至 P7 均可从各自列表选择「完整阶段」。P2 雷枪接圣杖，P4 龙眼接回溯，P5 一运接死刻，三项按莫古力攻略连续练习，到本阶段结束为止。连练沿用已有机制，段间有五秒准备时间。单人无需组网。多人请参阅[联机说明](绝龙诗联机说明.md)，使用同一份 DLL。旧版 .11 Release 不含联机功能。
+
+本版基于 [akitokunnn/Simulant 的 74e1c06](https://github.com/akitokunnn/Simulant/tree/74e1c0673f74f8877e0c4bacdf9e4bab0db54c58)，保留单人绝伊甸，新增以下走位练习。产品版本为 `0.5.0.0-tea-practice.11-online.2`。
 
 | 副本 | 区域 ID | 练习内容 |
 | --- | --- | --- |
@@ -12,7 +14,7 @@
 
 上述练习中，走位失误时会显示红叉，时间轴继续推进。绝龙诗 P1 至 P6 连练会跳过部分机制和过场。
 
-### 编译 .11
+### 编译联机版
 
 本仓库此次只发布源码。下文链接的上游发布包不含这些新增练习。在 Windows 上安装 Git、.NET SDK 和 .NET Framework 4.8 开发包后，运行以下命令。
 

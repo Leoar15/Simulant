@@ -23,6 +23,7 @@ namespace Simulant.Simulation.Runtime
 
         internal void FollowForMechanic(SimActor actor, Func<SimPosition> destination, double until, double northHeading)
         {
+            if (actor.IsRemoteParticipant) return;
             if (destination == null)
                 throw new ArgumentNullException(nameof(destination));
 
@@ -108,6 +109,7 @@ namespace Simulant.Simulation.Runtime
         internal void MoveForMechanic(SimActor actor, SimPosition area, double arriveBy, double holdUntil,
             bool urgent, double northHeading, bool gapClose, bool gapCloseOnly = false, IReadOnlyList<Vector2> waypoints = null)
         {
+            if (actor.IsRemoteParticipant) return;
             if (!Finite(arriveBy) || !Finite(holdUntil) || holdUntil < arriveBy)
                 throw new ArgumentException("目标时间必须有效，且保持站位的结束时间不能早于目标时间。");
 

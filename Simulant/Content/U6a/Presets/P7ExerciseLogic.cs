@@ -199,6 +199,8 @@ namespace Simulant.Content.U6a.Presets
         {
             get
             {
+                // Independent enmity lists and late movement samples must not rotate the arena differently.
+                if (Session.LinkedRound != null) return North;
                 var center = Boss.Pos;
                 var tank = EntityManager.GetPartyEnmityOrder(Boss).FirstOrDefault();
                 var direction = (tank?.Pos ?? center) - center;

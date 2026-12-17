@@ -50,6 +50,7 @@ namespace Simulant.Simulation
             }
             var slots = offendingSlots.Where(slot => slot >= 0 && slot < Party.Count).Distinct().ToArray();
             PracticeMistakes++;
+            Session?.LinkedRound?.RecordMistake();
             foreach (int slot in slots)
             {
                 var actor = Party[slot];
@@ -443,7 +444,10 @@ namespace Simulant.Simulation
                     EntityManager.ShowParty(_host.PartyService);
 
                 _preparingParty = false;
-                onReady();
+                if (Session.LinkedRound == null)
+                    onReady();
+                else
+                    Session.LinkedRound.WaitForParty(_host, Session, Scheduler, EntityManager, myPartyIdx, onReady);
             }
 
             if (members.Length == 1)
@@ -472,6 +476,8 @@ namespace Simulant.Simulation
             }, (slot, player) =>
             {
                 members[slot] = player;
+                if (Session.LinkedRound?.IsRemote(slot + 1) == true)
+                    player.IsRemoteParticipant = true;
                 actorReady();
             });
         }

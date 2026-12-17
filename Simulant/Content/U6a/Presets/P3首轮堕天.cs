@@ -131,7 +131,7 @@ namespace Simulant.Content.U6a.Presets
                 int offset = P3分工.JumpOffset(i, _arrows);
                 var jumpPosition = snapshot.Get(slot).Position;
                 float jumpHeading = actor.JudgementHeading;
-                if (offset != 0 && slot != PlayerSlot - 1)
+                if (offset != 0 && slot != PlayerSlot - 1 && !actor.IsRemoteParticipant)
                 {
                     jumpHeading = -(float)Math.PI/2;
                     actor.FaceNetwork(jumpHeading);

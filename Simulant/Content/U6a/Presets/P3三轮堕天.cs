@@ -171,7 +171,7 @@ namespace Simulant.Content.U6a.Presets
                 var actor = Party[slot]; var diver = _divers[id];
                 Vector2 point = snapshot.Get(slot).Position;
                 float face = actor.JudgementHeading;
-                if (delta != 0 && slot != _self)
+                if (delta != 0 && slot != _self && !actor.IsRemoteParticipant)
                 {
                     face = -(float)Math.PI/2;
                     actor.FaceNetwork(face);
