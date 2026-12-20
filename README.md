@@ -1,20 +1,20 @@
 # 仿生石 · Simulant
 
-## 绝龙诗 P1～P7 单人减伤与奶轴 · .11-online.3-p2.2
+## 绝龙诗 P2 联机减伤与奶轴 · .11-online.4
 
-[下载 Simulant.dll](https://github.com/Leoar15/Simulant/releases/download/v0.5.0.0-tea-practice.11-online.3-p2.2/Simulant.dll) · [下载战黑白学练习表](https://github.com/Leoar15/Simulant/releases/download/v0.5.0.0-tea-practice.11-online.3-p2.2/DSR-P1-P7-WAR-DRK-WHM-SCH.xlsx) · [更新说明与导入步骤](绝龙诗全阶段减伤说明.md)
+[下载 Simulant.dll](https://github.com/Leoar15/Simulant/releases/download/v0.5.0.0-tea-practice.11-online.4/Simulant.dll) · [下载战黑白学练习表](https://github.com/Leoar15/Simulant/releases/download/v0.5.0.0-tea-practice.11-online.4/DSR-P1-P7-WAR-DRK-WHM-SCH.xlsx) · [P2 联机更新说明与操作指南](绝龙诗P2联机减伤说明.md) · [全阶段单人练习](绝龙诗全阶段减伤说明.md)
 
-选择对应阶段的「单人减伤与奶轴（Excel）」，导入同一份战黑白学表格即可分阶段练习，共 301 项安排。七名 AI 按表使用技能，检查覆盖范围，失误标叉后继续。本预设仅限单人，原有联机预设仍可使用。
+**P2 支持 2～8 人联机减奶。** 全员选择「P2 单人减伤与奶轴（Excel）」，分配不同位置，点「绝龙诗联机」。房主导入表格并统一判定，真人自行放技能，空位由 AI 按表补齐。P1～P7 均可单人练习，共 301 项安排。
 
 ## 绝龙诗联机
 
-[直接下载 Simulant.dll](https://github.com/Leoar15/Simulant/releases/download/v0.5.0.0-tea-practice.11-online.3-p2.2/Simulant.dll) · [公网联机与排错指南](绝龙诗联机说明.md)
+[直接下载 Simulant.dll](https://github.com/Leoar15/Simulant/releases/download/v0.5.0.0-tea-practice.11-online.4/Simulant.dll) · [公网联机与排错指南](绝龙诗联机说明.md)
 
 **上海中转支持 2～8 人，无需安装 Tailscale。** 全员加载同一份 DLL，选择相同预设和攻略、不同职能。点击「绝龙诗联机」，保持「使用 Tailscale」未勾选。房主创建房间并私发六位码，队友填码加入。房主先点「测试走位」，通过后点「开始练习」。原有 Tailscale 模式仍可用。
 
 P1 至 P7 均可从各自列表选择「完整阶段」。P2 雷枪接圣杖，P4 龙眼接回溯，P5 一运接死刻，三项按莫古力攻略连续练习，到本阶段结束为止。连练沿用已有机制，段间有五秒准备时间。单人无需组网。多人请参阅[联机说明](绝龙诗联机说明.md)，使用同一份 DLL。旧版 .11 Release 不含联机功能。
 
-本版基于 [akitokunnn/Simulant 的 74e1c06](https://github.com/akitokunnn/Simulant/tree/74e1c0673f74f8877e0c4bacdf9e4bab0db54c58)，保留单人绝伊甸，新增以下走位练习。产品版本为 `0.5.0.0-tea-practice.11-online.3-p2.2`。
+本版基于 [akitokunnn/Simulant 的 74e1c06](https://github.com/akitokunnn/Simulant/tree/74e1c0673f74f8877e0c4bacdf9e4bab0db54c58)，保留单人绝伊甸，新增以下走位练习。产品版本为 `0.5.0.0-tea-practice.11-online.4`。
 
 | 副本 | 区域 ID | 练习内容 |
 | --- | --- | --- |

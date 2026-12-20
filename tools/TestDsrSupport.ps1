@@ -80,3 +80,36 @@ foreach($i in 1..7){
  }
  "P$i scheduling pass"
 }
+# Verify the actual P2 schedule for every role as owner and as member.
+$p=$sheet.GetMethod('LoadPhase',$static).Invoke($null,[object[]]@($file,$jobs,8,2))
+$list=$sheet.GetField('Items',$ins).GetValue($p)
+$timer=$a.GetType('Simulant.Simulation.Timeline.SimScheduler',$true)
+$scheduler=$timer.GetConstructors()[0].Invoke([object[]]@(,$null))
+foreach($me in 0..7){
+ foreach($owner in @($true,$false)){
+  foreach($mask in @(((2 -shl $me) -bor (2 -shl (($me+3)%8))),510)){
+   $wire=[Runtime.Serialization.FormatterServices]::GetUninitializedObject($room)
+   $room.GetField('owner',$ins).SetValue($wire,$owner)
+   $ctl=$round.GetConstructors($ins)[0].Invoke([object[]]@($wire,1,($me+1),$mask))
+   $session=$run.GetConstructors($ins)[0].Invoke([object[]]@($p,$me,$null,$scheduler))
+   $run.GetField('Link',$ins).SetValue($session,$ctl)
+   $checks=0;$ai=0;$prompts=0
+   foreach($seg in $segments[2]){
+    $start,$last,$end,$shift=$seg.Split(',')
+    $tl=[Activator]::CreateInstance($tt)
+    $run.GetMethod('Append',$ins).Invoke($session,[object[]]@($tl,[int]$start,[int]$last,$null,$null,[double]$end,$null,[double]$shift))
+    foreach($node in $tt.GetMethod('Snapshot',$ins).Invoke($tl,$null)){
+     $name=$node.GetType().GetField('Name',$ins).GetValue($node)
+     if($name -like '检查 *'){$checks++}
+     if($name -eq '本人减奶提示'){$prompts++}
+     if($name -like '队友 *'){$ai++}
+    }
+   }
+   $mine=@($list|Where-Object {$_.GetType().GetField('Slot',$ins).GetValue($_) -eq $me}).Count
+   $empty=@($list|Where-Object {!($mask -band (2 -shl $_.GetType().GetField('Slot',$ins).GetValue($_)))}).Count
+   if(!$owner){$empty=0}
+   if($ai -ne $empty -or $mine -ne $prompts -or $checks -ne (42*[int]$owner)){throw "Mismatch $me $owner $mask $ai $empty"}
+  }
+ }
+}
+'PASS 32 host/guest schedules, no AI assigned to humans'

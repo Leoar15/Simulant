@@ -85,6 +85,7 @@ class Room:
             self.testing = bool(packet[1])
             self.ready = self.acks = self.chapter = self.arrived = self.pending = 0
             self.playing = False
+            self.plan_parts = 0
             self.last = now()
             self.deadline = now() + 45
             seed = 0 if self.testing else secrets.randbelow(2**30) + 1
@@ -101,6 +102,24 @@ class Room:
                 self.playing = True
                 self.deadline = now() + (15 if self.testing else 7200)
                 self.broadcast(msg(6, number))
+        elif kind in (15, 16, 17, 18) and not self.testing:
+            check(7 <= len(packet) <= 606 and packet[5] == slot)
+            check((kind == 15) != self.playing)
+            check((kind == 16) == (slot != self.owner))
+            if kind == 15:
+                self.plan_parts += 1
+                check(self.plan_parts <= 24)
+            elif kind in (16, 17):
+                check(len(packet) == 24)
+            else:
+                check(len(packet) <= 64)
+            data = frame(packet)
+            if kind == 16:
+                send(self.members[self.owner], data)
+            else:
+                for seat, writer in self.members.items():
+                    if seat != slot:
+                        send(writer, data)
         elif kind == 7 and self.playing:
             who, x, y, z, h = struct.unpack('<Bffff', packet[5:])
             check(who == slot and abs(x-100) <= 48 and abs(y-100) <= 48 and abs(z) <= 12 and abs(h) <= 6.4)

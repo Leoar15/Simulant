@@ -1,4 +1,4 @@
-﻿using Simulant.Core;
+using Simulant.Core;
 using Simulant.Core.Environment;
 using Simulant.Game;
 using Simulant.Simulation;
@@ -240,7 +240,7 @@ namespace Simulant.Content.U6a.Presets
         protected override void BuildTimeline(SimTimeline timeline)
         {
             _attempt=new DsrRouteAttempt(_progress);
-            if(_progress.Support!=null) EntityManager.SupportRun=new P2SupportRun(_progress.Support,PlayerSlot-1,EntityManager,Scheduler);
+            if(_progress.Support!=null) EntityManager.SupportRun=new P2SupportRun(_progress.Support,PlayerSlot-1,EntityManager,Scheduler){Link=Session.LinkedRound};
             timeline.At(0,()=>GeneratePartyMembers(PlayerSlot,()=>{ Queue(_progress.AttemptStart,true); WatchPlayer(); }),"连练小队就位");
         }
         private void CheckPlayer()

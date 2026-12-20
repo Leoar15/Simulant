@@ -79,7 +79,7 @@ namespace Simulant.Content.U6a.Presets
                 Enumerable.Range(0,8).Where(slot=>Vector2.DistanceSquared(Party[slot].JudgementPosition,P2SanctityPlan.C)>=441)),
                 "末塔后场边");
             timeline.At(tower+44.16,()=>_boss.Cast(0x63C3u,target:_boss,castTime:6,executeOnFinish:false),"以太爆发狂暴读条");
-            timeline.At(tower+50.06,()=>{
+            timeline.At(tower+50.06+(EntityManager.SupportRun?.Link==null?0:1.4),()=>{
                 _boss.StopCasting();
                 _boss.SetTargetable(false);
                 EntityManager.SetCombatTarget(null);

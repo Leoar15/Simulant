@@ -14,9 +14,9 @@ $base=$a.GetType('Simulant.Content.U6a.Presets.DsrGuidePreset',$true)
 $presets=@($a.GetTypes() | Where-Object { !$_.IsAbstract -and $base.IsAssignableFrom($_) })
 $support=$a.GetType('Simulant.Content.U6a.Presets.DsrSupportPreset',$true)
 $solo=@($presets | Where-Object { $support.IsAssignableFrom($_) })
-if($solo.Count -ne 7){throw 'Expected seven offline support presets'}
+if($solo.Count -ne 7){throw 'Expected seven support presets'}
 foreach($type in $solo){
-    if($cfg.GetMethod('Supports',$static).Invoke($null,[object[]]@([Activator]::CreateInstance($type)))){throw "Online support enabled for $type"}
+    if($cfg.GetMethod('Supports',$static).Invoke($null,[object[]]@([Activator]::CreateInstance($type))) -ne $type.Name.StartsWith("P2")){throw "Online support enabled for $type"}
 }
 $presets=@($presets | Where-Object { !$support.IsAssignableFrom($_) })
 if($presets.Count -ne 29){throw 'Expected 29 DSR presets'}
@@ -163,8 +163,53 @@ foreach ($n in 2,8) {
         $msg=Read-DsrEvent $peers[0] "PREPARE 2 "
         if($msg.Split(' ')[2] -eq 0){throw 'Real practice selected a probe seed'}
         foreach($i in 1..($n-1)){ $null=Read-DsrEvent $peers[$i] $msg }
+        $supportPlan=$a.GetType('Simulant.Multiplayer.SupportPlan',$true)
+        $sheet=$a.GetType('Simulant.Content.U6a.Presets.P2Sheet',$true)
+        $job=$a.GetType('Simulant.Game.FFCS.Client.Game.Character.Job',$true)
+        $jobs=[Array]::CreateInstance($job,8)
+        $ix=0
+        foreach($j in 'WAR DRK WHM SCH DRG SAM BRD RDM'.Split(' ')){$jobs[$ix]=[Enum]::Parse($job,$j);$ix++}
+        $file=(Resolve-Path "$PSScriptRoot/../DSR-P1-P7-WAR-DRK-WHM-SCH.xlsx").Path
+        $plan=$sheet.GetMethod('Load',$static).Invoke($null,[object[]]@($file,$jobs,8))
+        $ctrl=@(foreach($slot in 1..$n){$round.GetConstructors($ins)[0].Invoke([object[]]@($peers[$slot-1],2,$slot,$mask))})
+        $supportPlan.GetMethod('Publish',$static).Invoke($null,[object[]]@($ctrl[0],$plan))
+        function Read-SupportPacket($ctl,$kind){
+            $timer=[Diagnostics.Stopwatch]::StartNew()
+            do {
+                $pkt=$round.GetMethod('Take',$ins).Invoke($ctl,$null)
+                if($timer.ElapsedMilliseconds -gt 6500){throw "Missing packet $kind"}
+                if(!$pkt){Start-Sleep -Milliseconds 10}
+            }until($pkt)
+            if($pkt[0] -ne $kind){throw "Wrong packet $kind"}
+            return ,$pkt
+        }
+        foreach($i in 1..($n-1)){
+            $pkt=Read-SupportPacket $ctrl[$i] 15
+            $decoded=$supportPlan.GetMethod('Decode',$static).Invoke($null,[object[]]@([byte[]]$pkt[4..($pkt.Length-1)],($i+1)))
+            if($sheet.GetField('Items',$ins).GetValue($decoded).Count -ne 42){throw 'Missing plan rows'}
+        }
         foreach($peer in $peers){$room.GetMethod('Ready',$ins).Invoke($peer,[object[]]@(2))}
         foreach($peer in $peers){$null=Read-DsrEvent $peer 'GO 2'}
+        foreach($i in 1..($n-1)){
+            $cast=[byte[]]::new(18)
+            $cast[0]=$i;$cast[1]=8;$cast[2]=188;$cast[8]=255
+            $round.GetMethod('Send',$ins).Invoke($ctrl[$i],[object[]]@([byte]16,$cast))
+        }
+        $seen=0
+        foreach($i in 1..($n-1)){
+            $pkt=Read-SupportPacket $ctrl[0] 16
+            if($pkt[1] -ne ($pkt[2]+1)){throw 'Wrong sender'}
+            $seen=$seen -bor (1 -shl $pkt[1])
+            $round.GetMethod('Send',$ins).Invoke($ctrl[0],[object[]]@([byte]17,[byte[]]$pkt[2..19]))
+        }
+        if($seen -ne ($mask-2)){throw 'Missing casts'}
+        $round.GetMethod('Send',$ins).Invoke($ctrl[0],[object[]]@([byte]18,[byte[]]@(1,0,1,0,8)))
+        foreach($i in 1..($n-1)){
+            foreach($k in 1..($n-1)){$null=Read-SupportPacket $ctrl[$i] 17}
+            $pkt=Read-SupportPacket $ctrl[$i] 18
+            if($pkt[6] -ne 8){throw 'Wrong verdict'}
+        }
+        "PASS P2: $n clients, 42 assignments, casts, replays and verdicts."
         foreach($peer in $peers){$room.GetMethod('ChapterReady',$ins).Invoke($peer,[object[]]@(2,3))}
         $watch=[Diagnostics.Stopwatch]::StartNew()
         foreach($peer in $peers){

@@ -25,7 +25,7 @@ namespace Simulant.Multiplayer
         internal readonly string Config;
         internal readonly string Summary;
         internal static bool Supports(SimPresetBase preset) =>
-            preset is DsrGuidePreset && !(preset is DsrSupportPreset) && preset.IsImplemented && preset.TerritoryId == 968;
+            preset is DsrGuidePreset && (!(preset is DsrSupportPreset) || preset is P2减伤奶轴) && preset.IsImplemented && preset.TerritoryId == 968;
 
         internal DsrSettings(SimPresetBase preset)
         {
@@ -42,6 +42,7 @@ namespace Simulant.Multiplayer
             {
                 string name = opt.PropertyName;
                 if (string.IsNullOrEmpty(name) || name == "PlayerSlot") continue;
+                if(preset is P2减伤奶轴 && (name=="SupportPath" || name=="Coverage" || name.StartsWith("Job",StringComparison.Ordinal)))continue;
                 if (preset is P7Preset && moogle &&
                     (name == "BaitOrder" || name == "FireStrategy" || name == "TowerGroups")) continue;
                 if (name == "Hints" || name == "Guidance" || name == "ShowDirection" || name == "ShowHints") continue;
@@ -89,6 +90,9 @@ namespace Simulant.Multiplayer
             Mask = mask;
         }
 
+        internal bool Owner=>_wire.IsOwner;
+        internal byte[] Take()=>_wire.TakeSupport(Number);
+        internal void Send(byte kind,byte[] payload)=>_wire.SendSupport(Number,kind,payload);
         internal bool IsRemote(int slot) => slot != Slot && slot >= 1 && slot <= 8 && (Mask & (1 << slot)) != 0;
 
         internal void WaitForChapter(SimSession session, SimScheduler clock, int chapter, Action proceed)
@@ -163,6 +167,7 @@ namespace Simulant.Multiplayer
                     if (!InWorld(host) || _wire.Error != null || _wire.Mask != Mask)
                         throw new InvalidOperationException("连接或模拟区域已变更。");
                     VerifyParty(host, manager);
+                    manager.SupportRun?.Pump();
                     var local = manager.Party[Slot - 1];
                     ExchangePose(local.Pos3D, local.Heading, (slot, sample) =>
                     {

@@ -13,7 +13,7 @@ using Entry = Simulant.Content.U6a.Presets.P2Sheet.Entry;
 namespace Simulant.Content.U6a.Presets
 {
     // Each segment starts from its own scene-ready callback. Indices are worksheet rows.
-    internal sealed class P2SupportRun
+    internal sealed partial class P2SupportRun
     {
         internal static readonly double[] Times={
             0,6.08,14.25,17.36,19.04,20.70,
@@ -65,6 +65,7 @@ namespace Simulant.Content.U6a.Presets
                 if(pet!=null)cast.Hits=Around(pet.Pos,cast.Id,pet.Heading);
             }
             lock(gate)history.Add(cast);
+            Announce(cast);
         }
         static bool Enemy(uint id)=>id==7535||id==7549||id==7560;
         static bool Single(uint id)=>new uint[]{3594,3614,3610,3595,16556,25873,24284,24302,24291,24296,24299,24303,24305,120,135,137,140,16531,3570,7432,190,185,189,7434,7438}.Contains(id);
@@ -146,27 +147,29 @@ namespace Simulant.Content.U6a.Presets
             if(Field(id))actor.ExecuteActionEffectAt(id,new Vector3(origin,actor.Pos3D.Z),actor.Heading,0,hits,8,false);
             else actor.ExecuteActionEffect(id,Enemy(id)?boss:Party[target],null,Enemy(id)?new[]{boss}:hits,8,0,false);
             lock(gate)history.Add(cast);
+            Announce(cast);
         }
-        void Check(Entry e,SimActor boss,SimLogicBase logic,double grace)
+        void Check(Entry e,SimActor boss,SimLogicBase logic,double grace,double now,Vector2[] points,int tank)
         {
-            double now=scheduler.ElapsedSeconds;
             Cast cast;
             var duration=Duration(e.Id);
             lock(gate){
-                cast=history.LastOrDefault(c=>c.Slot==e.Slot&&c.Id==e.Id&&!c.Used&&now-c.Time< (duration>0?duration:3+grace)+.05);
+                cast=history.LastOrDefault(c=>c.Slot==e.Slot&&c.Id==e.Id&&!c.Used&&c.Time<=now&&now-c.Time< (duration>0?duration:3+grace)+.05);
                 if(cast!=null&&duration==0)cast.Used=true;
             }
             string label=e.Event+" · "+P2减伤奶轴.Roles[e.Slot]+" "+e.Name;
             int[] hits=cast?.Hits??Array.Empty<int>();
-            if(cast!=null&&Field(e.Id)&&cast.Ground.HasValue)hits=Around(cast.Ground.Value,e.Id,0);
+            if(cast!=null&&Field(e.Id)&&cast.Ground.HasValue)hits=points==null?Around(cast.Ground.Value,e.Id,0):Enumerable.Range(0,8).Where(i=>Inside(points[i],cast.Ground.Value,Radius(e.Id),0,false)).ToArray();
             if(cast!=null&&Enemy(e.Id))hits=Enumerable.Range(0,8).ToArray();
-            int required=Personal(e.Id)?e.Slot:Single(e.Id)?Tank(boss):-1;
+            int required=Personal(e.Id)?e.Slot:Single(e.Id)?tank:-1;
             if(cast!=null&&(required>=0?hits.Contains(required):hits.Length>=plan.Minimum)){
+                PublishResult(plan.Items.IndexOf(e),true,Array.Empty<int>(),hits.Length);
                 ok++;
                 GameChat.SendEcho("［减奶 ✓］"+label+(required<0?" 覆盖 "+hits.Length+"/8":""));
                 return;
             }
             failed++;
+            PublishResult(plan.Items.IndexOf(e),false,new[]{e.Slot},hits.Length);
             string reason=cast==null?"未生效或已过期":required>=0?"目标应为 "+P2减伤奶轴.Roles[required]:
                 "仅覆盖 "+hits.Length+"/8，未覆盖 "+string.Join("、",Enumerable.Range(0,8).Except(hits).Select(i=>P2减伤奶轴.Roles[i]));
             logic.ReportPracticeMistake(new[]{e.Slot},label+" "+reason);
@@ -187,16 +190,16 @@ namespace Simulant.Content.U6a.Presets
         static uint Family(uint id)=>id==16889||id==16012?7405u:id;
         internal static double Total(IEnumerable<uint> ids,bool magic)
             =>1-ids.GroupBy(Family).Aggregate(1d,(left,g)=>left*(1-g.Max(id=>Rate(id,magic))));
-        void CheckFloor(int row,SimLogicBase logic)
+        void CheckFloor(int row,SimLogicBase logic,double now,Vector2[] points)
         {
-            double now=scheduler.ElapsedSeconds;
             bool magic=plan.Damage[row]=="魔法";
             Cast[] active;
-            lock(gate)active=history.Where(c=>Rate(c.Id,magic)>0&&now-c.Time<Duration(c.Id)).ToArray();
+            lock(gate)active=history.Where(c=>Rate(c.Id,magic)>0&&c.Time<=now&&now-c.Time<Duration(c.Id)).ToArray();
             var totals=Enumerable.Range(0,8).Select(i=>Total(active.Where(c=>Enemy(c.Id)||
-                (c.Id==188&&c.Ground.HasValue?Inside(Party[i].Pos,c.Ground.Value,15,0,false):c.Hits.Contains(i))).Select(c=>c.Id),magic)).ToArray();
+                (c.Id==188&&c.Ground.HasValue?Inside(points==null?Party[i].Pos:points[i],c.Ground.Value,15,0,false):c.Hits.Contains(i))).Select(c=>c.Id),magic)).ToArray();
             var missed=Enumerable.Range(0,8).Where(i=>totals[i]+1e-8<plan.Floors[row]).ToArray();
             string label=$"第 {row%100} 行 {plan.Damage[row]}团减 ≥ {plan.Floors[row]:P1}，达标 {8-missed.Length}/8";
+            PublishResult(-row,8-missed.Length>=plan.Minimum,missed,8-missed.Length);
             if(8-missed.Length>=plan.Minimum){ok++;GameChat.SendEcho("［减奶 ✓］"+label);}
             else{
                 failed++;
@@ -206,22 +209,29 @@ namespace Simulant.Content.U6a.Presets
         bool announced;
         internal void Append(SimTimeline tl,int first,int last,SimActor boss,SimLogicBase logic,double end=0,SimActor other=null,double shift=0)
         {
+            if(Link!=null){
+                activeLogic=logic;
+                lock(gate)origins[first]=scheduler.ElapsedSeconds;
+                segment=first;
+            }
             currentBoss=boss;
             alternate=other;
             if(!announced)tl.At(.01,()=>GameChat.SendEcho("［P"+plan.Phase+" 减奶］"+(plan.Sample?"内置示例":"已导入")+" "+plan.Items.Count+" 项，本人 "+plan.Items.Count(e=>e.Slot==self)+" 项。"),"减奶计划");
             announced=true;
-            if(plan.Phase==2)end=last==55?76.91:0;
+            if(plan.Phase==2)end=last==55?(Link==null?76.91:77.32):0;
             foreach(var e in plan.Items.Where(x=>x.Row>=first&&x.Row<=last)){
                 double time=shift+DsrSupportClock.At(plan.Phase,e.Row);
-                double grace=Duration(e.Id)==0?(end>0?Math.Max(0,Math.Min(2,end-time-.03)):2):0;
+                double grace=Duration(e.Id)==0?(end>0?Math.Max(0,Math.Min(2,end-time-(Link==null?.03:.36))):2):0;
                 if(e.Slot==self)tl.At(Math.Max(0,time-5),()=>GameChat.SendEcho("［减奶准备］"+e.Event+" · "+e.Name),"本人减奶提示");
-                else tl.At(Math.Max(.01,time-(Duration(e.Id)>0?1:.1)),()=>Auto(e,boss),"队友 "+e.Name);
+                else if(Judge&&!Human(e.Slot))tl.At(Math.Max(.01,time-(Duration(e.Id)>0?1:.1)),()=>Auto(e,boss),"队友 "+e.Name);
+                if(!Judge)continue;
                 if(plan.Floors.ContainsKey(e.Row)&&Rate(e.Id,true)>0)continue;
-                tl.At(Math.Max(.03,time+grace),()=>Check(e,boss,logic,grace),"检查 "+e.Name);
+                tl.At(Math.Max(.03,time+grace),()=>{int tank=Single(e.Id)?Tank(boss):0;Settle((now,pos)=>Check(e,boss,logic,grace,now,pos,tank));},"检查 "+e.Name);
             }
+            if(!Judge)return;
             foreach(int row in plan.Floors.Keys.Where(r=>r>=first&&r<=last))
-                tl.At(Math.Max(.03,shift+DsrSupportClock.At(plan.Phase,row)),()=>CheckFloor(row,logic),"最低团减");
-            if(end>0)tl.At(end,()=>GameChat.SendEcho($"［减奶汇总］通过 {ok}，失误 {failed}。"),"减奶结果");
+                tl.At(Math.Max(.03,shift+DsrSupportClock.At(plan.Phase,row)),()=>Settle((now,pos)=>CheckFloor(row,logic,now,pos)),"最低团减");
+            if(end>0)tl.At(end,()=>{PublishResult(short.MinValue,true,Array.Empty<int>(),0);GameChat.SendEcho($"［减奶汇总］通过 {ok}，失误 {failed}。");},"减奶结果");
         }
     }
 }

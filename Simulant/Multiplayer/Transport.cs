@@ -329,6 +329,36 @@ namespace Simulant.Multiplayer
                 if (member.Key != skip) member.Value.Enqueue(frame);
         }
 
+        // 15: host plan chunks, 16: human cast to host, 17: host replay, 18: verdict.
+        private readonly ConcurrentQueue<byte[]> support = new ConcurrentQueue<byte[]>();
+        internal bool IsOwner { get { return owner; } }
+        internal byte[] TakeSupport(int round)
+        {
+            byte[] data;
+            lock(gate) return current==round && support.TryDequeue(out data) ? data : null;
+        }
+        internal void SendSupport(int round, byte kind, byte[] payload)
+        {
+            lock(gate){
+                if(current!=round || closed || probe)return;
+                Check(kind>=15 && kind<=18 && (kind==16)!=owner && (kind==15)!=playing &&
+                    payload.Length>0 && payload.Length<=600);
+                byte[] packet=Packet((Op)kind,w=>{w.Write(round);w.Write((byte)local);w.Write(payload);});
+                if(owner&&!cloud)Broadcast(packet);
+                else uplink.Enqueue(packet);
+            }
+        }
+        private void ReceiveSupport(int round,byte kind,int sender,BinaryReader reader)
+        {
+            byte slot=reader.ReadByte();
+            var bytes=reader.ReadBytes(601);
+            if(round!=current)return;
+            Check(!probe && (kind==15)!=playing && (kind==16)==owner &&
+                slot>=1 && slot<=8 && (mask&(1<<slot))!=0 && slot!=local &&
+                (sender==0 || sender==slot) && bytes.Length>0 && bytes.Length<=600 && support.Count<256);
+            support.Enqueue(Packet((Op)kind,w=>{w.Write(slot);w.Write(bytes);}));
+        }
+
         private void GuestMessage(int slot, BinaryReader reader)
         {
             var kind = (Op)reader.ReadByte();
@@ -336,7 +366,8 @@ namespace Simulant.Multiplayer
             lock (gate)
             {
                 Check(!closed && round > 0);
-                if (kind == Op.Pose) ReadPose(reader, round, slot);
+                if ((byte)kind==16) ReceiveSupport(round,16,slot,reader);
+                else if (kind == Op.Pose) ReadPose(reader, round, slot);
                 else if (kind == Op.Chapter)
                 {
                     int chapter = reader.ReadInt32();
@@ -364,6 +395,9 @@ namespace Simulant.Multiplayer
                 Check(!closed && value > 0);
                 switch (kind)
                 {
+                    case (Op)15: case (Op)16: case (Op)17: case (Op)18:
+                        ReceiveSupport(value,(byte)kind,0,reader);
+                        break;
                     case (Op)14:
                         Check(cloud);
                         Notify("INFO 请至少邀请一名队友。");
@@ -425,6 +459,8 @@ namespace Simulant.Multiplayer
 
         private void Prepare(int seed)
         {
+            byte[] discarded;
+            while(support.TryDequeue(out discarded)) {}
             current = sequence;
             probe = seed == 0;
             acknowledgements = 0;
