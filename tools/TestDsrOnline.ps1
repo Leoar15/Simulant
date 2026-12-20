@@ -12,6 +12,9 @@ $round=$a.GetType('Simulant.Multiplayer.DsrRound',$true)
 $pc=$a.GetType('Simulant.UI.PresetControl',$true)
 $base=$a.GetType('Simulant.Content.U6a.Presets.DsrGuidePreset',$true)
 $presets=@($a.GetTypes() | Where-Object { !$_.IsAbstract -and $base.IsAssignableFrom($_) })
+$solo=@($presets | Where-Object { $_.Name -like 'P2*Excel*' -or $_.GetField('Roles',$static) -and $_.GetField('Groups',$static) })
+if($solo.Count -ne 1 -or $cfg.GetMethod('Supports',$static).Invoke($null,[object[]]@([Activator]::CreateInstance($solo[0])))){throw 'Expected one offline support preset'}
+$presets=@($presets | Where-Object { $_ -ne $solo[0] })
 if($presets.Count -ne 29){throw 'Expected 29 DSR presets'}
 $editor=[Activator]::CreateInstance($pc)
 function Get-TestSettings($preset){

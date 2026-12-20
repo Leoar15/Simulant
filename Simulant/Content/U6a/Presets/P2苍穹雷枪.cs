@@ -76,6 +76,7 @@ namespace Simulant.Content.U6a.Presets
             {
                 var opening = new SimTimeline();
                 AddThordanOpening(opening);
+                EntityManager.SupportRun?.Append(opening,8,13,_boss,this);
                 Scheduler.PlayAt(opening,_origin,_origin);
             }
             else
@@ -127,6 +128,7 @@ namespace Simulant.Content.U6a.Presets
                 if(!IsStage)Session.TrySetResult(SimSessionResult.Cleared);
                 GameChat.SendEcho(PracticeCompletion("［雷枪前半］通过三骑、八雷、五震与八向扇。"));FinishTimeline();
             },"完成雷枪前半");
+            EntityManager.SupportRun?.Append(tl,14,34,_boss,this);
             Scheduler.PlayAt(tl,_origin,_origin);
         }
         private void Spiral()

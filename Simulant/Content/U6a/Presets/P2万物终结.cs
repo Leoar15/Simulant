@@ -46,6 +46,7 @@ namespace Simulant.Content.U6a.Presets
                 return;
             }
             const double tower=P2MeteorPlan.SecondHit;
+            EntityManager.SupportRun?.Append(timeline,41,55,_boss,this);
             timeline.At(tower+.25,()=>{
                 SetMeteorActorsVisible(false);
                 MoveAtEnd(slot=>P2SanctityPlan.At(0,13.2f)+new Vector2((slot-3.5f)*.14f,0),7.1,23);

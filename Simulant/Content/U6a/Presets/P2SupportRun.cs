@@ -1,0 +1,220 @@
+using Simulant.Core;
+using Simulant.Game.Data;
+using Simulant.Simulation;
+using Simulant.Simulation.Runtime;
+using Simulant.Simulation.Runtime.PlayerActions;
+using Simulant.Simulation.Timeline;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Entry = Simulant.Content.U6a.Presets.P2Sheet.Entry;
+
+namespace Simulant.Content.U6a.Presets
+{
+    // Each segment starts from its own scene-ready callback. Indices are worksheet rows.
+    internal sealed class P2SupportRun
+    {
+        internal static readonly double[] Times={
+            0,6.08,14.25,17.36,19.04,20.70,
+            4,16.87,23.282,24,32.726,33.174,32.816,33.129,36.16,36.605,37.049,36.471,37.537,37.98,38.42,44.225,48.36,54.4,57.5,59.16,60.82,
+            4,17.769,17.591,19.377,21.161,22.942,
+            9.312,13.54,14.964,16.389,17.813,19.241,20.668,22.095,23.521,23.923,26.863,44.933,57.193,65.593,76.85};
+        readonly P2Sheet plan;
+        readonly int self;
+        readonly SimEntityManager manager;
+        readonly SimScheduler scheduler;
+        List<SimActor> Party=>manager.Party;
+        readonly List<Cast> history=new List<Cast>();
+        volatile SimActor currentBoss;
+        readonly object gate=new object();
+        int ok,failed;
+        sealed class Cast
+        {
+            internal int Slot;
+            internal uint Id;
+            internal double Time;
+            internal Vector2? Ground;
+            internal int[] Hits;
+            internal bool Used;
+        }
+        internal P2SupportRun(P2Sheet sheet,int player,SimEntityManager entities,SimScheduler clock)
+        {
+            plan=sheet;self=player;manager=entities;scheduler=clock;
+        }
+        static uint Canonical(uint id)
+        {
+            switch(id){
+                case 36920:return 17; case 36927:return 3636; case 36923:return 44; case 36935:return 16148;
+                case 37010:return 133; case 37034:return 24292; case 16558:return 16557;
+                default:return id;
+            }
+        }
+        internal void Record(PlayerActionResult result)
+        {
+            if(!P2Sheet.Ids.ContainsValue(Canonical(result.ActionId))||Party.Count!=8||!Party[self].IsActive||result.Source.Identity!=Party[self].Entity.Identity)return;
+            var boss=currentBoss;
+            if(Enemy(result.ActionId)&&(boss==null||!boss.IsActive||!result.Targets.Any(t=>t.Identity==boss.Entity.Identity)))return;
+            var p=result.Request.GroundPosition;
+            var cast=new Cast{Slot=self,Id=Canonical(result.ActionId),Time=scheduler.ElapsedSeconds,
+                Ground=p.HasValue?(Vector2?)new Vector2(p.Value.X,p.Value.Y):null,
+                Hits=Enumerable.Range(0,8).Where(i=>result.Targets.Any(t=>t.Identity==Party[i].Entity.Identity)).ToArray()};
+            if(cast.Id==7385)cast.Hits=Around(result.Source.Pos,cast.Id,result.Request.Facing);
+            if(cast.Id==16537||cast.Id==16538||cast.Id==16543||cast.Id==16546){
+                var pet=PluginHost.Instance.PlayerActions.Entities.GetPlayerPet(result.Source).Actor;
+                if(pet!=null)cast.Hits=Around(pet.Pos,cast.Id,pet.Heading);
+            }
+            lock(gate)history.Add(cast);
+        }
+        static bool Enemy(uint id)=>id==7535||id==7549||id==7560;
+        static bool Single(uint id)=>new uint[]{3594,3614,3610,3595,16556,25873,24284,24302,24291,24296,24299,24303,24305,120,135,137,140,16531,3570,7432,190,185,189,7434,7438}.Contains(id);
+        static bool Personal(uint id)=>new uint[]{17,7531,25746,30,3636,3634,25754,7393,3638,44,25751,40,43,16148,16140,25758,16152,16559,3587}.Contains(id);
+        static bool Field(uint id)=>id==188||id==3569||id==7439||id==25862;
+        static double Duration(uint id)
+        {
+            switch(id){
+                case 7535:case 7549:case 7560:return 10;
+                case 16471:case 16160:case 7405:case 16889:case 16012:
+                case 16538:case 25857:case 24298:case 17:case 3636:case 44:case 16148:return 15;
+                case 188:return 15;
+                case 16536:case 25868:case 7531:case 24310:case 3569:return 20;
+                case 25746:case 25751:case 25758:return 8;
+                case 7393:return 7;
+                case 3540:case 7388:case 186:case 24292:case 24291:case 185:return 30;
+                default:return Personal(id)||id==7385||id==3613?10:0;
+            }
+        }
+        static float Radius(uint id)
+        {
+            switch(id){
+                case 188:case 3569:return 15;
+                case 16537:case 16538:case 16543:case 16546:return 30;
+                case 7439:case 25862:return 20;
+                case 7385:return 8;
+                case 3613:return 8;
+                default:var range=GameDataService.Instance.GetSheet<Lumina.Excel.Sheets.Action>().GetRow(id).EffectRange;
+                    return range>0?range:15;
+            }
+        }
+        internal static bool Inside(Vector2 point,Vector2 center,float radius,float facing,bool rear)
+        {
+            var d=point-center;
+            return d.LengthSquared()<=radius*radius && (!rear||Vector2.Dot(d,new Vector2((float)Math.Sin(facing),(float)Math.Cos(facing)))<=-.5f*d.Length());
+        }
+        int[] Around(Vector2 origin,uint id,float facing)
+        {
+            float radius=Radius(id);
+            return Enumerable.Range(0,8).Where(i=>Inside(Party[i].Pos,origin,radius,facing,id==7385)).ToArray();
+        }
+        int Tank(SimActor boss)
+        {
+            int i=Party.IndexOf(manager.GetPartyEnmityOrder(boss).FirstOrDefault());
+            return i<0?0:i;
+        }
+        void Auto(Entry e,SimActor boss)
+        {
+            var actor=Party[e.Slot];
+            if(!actor.IsActive||actor.Entity.HP==0)return;
+            uint id=e.Id;
+            double now=scheduler.ElapsedSeconds;
+            var data=GameDataService.Instance.GetSheet<Lumina.Excel.Sheets.Action>().GetRow(id);
+            lock(gate){
+                var last=history.LastOrDefault(c=>c.Slot==e.Slot&&c.Id==id);
+                if(last!=null&&now-last.Time<Math.Max(Duration(id),data.Recast100ms*.1)-.05)return;
+            }
+            int target=Single(id)?Tank(boss):e.Slot;
+            var origin=actor.Pos;
+            var cast=new Cast{Slot=e.Slot,Time=now,Id=id};
+            if(Enemy(id)){
+                if(!boss.Entity.IsTargetable||Vector2.Distance(origin,boss.Pos)>boss.Entity.HitboxRadius+(id==7535?5:id==7549?10:25))return;
+                cast.Hits=Enumerable.Range(0,8).ToArray();
+            }else if(Single(id)||Personal(id)){
+                if(Vector2.Distance(origin,Party[target].Pos)>30)return;
+                cast.Hits=new[]{target};
+            }else{
+                if(Field(id)){
+                    origin=Party.Aggregate(Vector2.Zero,(sum,p)=>sum+p.Pos)/8;
+                    if(Vector2.Distance(origin,actor.Pos)>30)origin=actor.Pos;
+                    cast.Ground=origin;
+                }
+                cast.Hits=Around(origin,id,actor.Heading);
+            }
+            var hits=cast.Hits.Select(i=>Party[i]).ToArray();
+            if(Field(id))actor.ExecuteActionEffectAt(id,new Vector3(origin,actor.Pos3D.Z),actor.Heading,0,hits,8,false);
+            else actor.ExecuteActionEffect(id,Enemy(id)?boss:Party[target],null,Enemy(id)?new[]{boss}:hits,8,0,false);
+            lock(gate)history.Add(cast);
+        }
+        void Check(Entry e,SimActor boss,SimLogicBase logic,double grace)
+        {
+            double now=scheduler.ElapsedSeconds;
+            Cast cast;
+            var duration=Duration(e.Id);
+            lock(gate){
+                cast=history.LastOrDefault(c=>c.Slot==e.Slot&&c.Id==e.Id&&!c.Used&&now-c.Time< (duration>0?duration:3+grace)+.05);
+                if(cast!=null&&duration==0)cast.Used=true;
+            }
+            string label=e.Event+" · "+P2减伤奶轴.Roles[e.Slot]+" "+e.Name;
+            int[] hits=cast?.Hits??Array.Empty<int>();
+            if(cast!=null&&Field(e.Id)&&cast.Ground.HasValue)hits=Around(cast.Ground.Value,e.Id,0);
+            if(cast!=null&&Enemy(e.Id))hits=Enumerable.Range(0,8).ToArray();
+            int required=Personal(e.Id)?e.Slot:Single(e.Id)?Tank(boss):-1;
+            if(cast!=null&&(required>=0?hits.Contains(required):hits.Length>=plan.Minimum)){
+                ok++;
+                GameChat.SendEcho("［减奶 ✓］"+label+(required<0?" 覆盖 "+hits.Length+"/8":""));
+                return;
+            }
+            failed++;
+            string reason=cast==null?"未生效或已过期":required>=0?"目标应为 "+P2减伤奶轴.Roles[required]:
+                "仅覆盖 "+hits.Length+"/8，未覆盖 "+string.Join("、",Enumerable.Range(0,8).Except(hits).Select(i=>P2减伤奶轴.Roles[i]));
+            logic.ReportPracticeMistake(new[]{e.Slot},label+" "+reason);
+        }
+        internal static double Rate(uint id,bool magic)
+        {
+            switch(id){
+                case 7549:return magic?.05:.1;
+                case 7560:return magic?.1:.05;
+                case 16471:case 16160:case 25857:return magic?.1:0;
+                case 16538:return magic?.05:0;
+                case 7385:return .15;
+                case 7535:case 16536:case 188:case 25868:case 3613:case 24310:case 24298:
+                case 7405:case 16889:case 16012:return .1;
+                default:return 0;
+            }
+        }
+        static uint Family(uint id)=>id==16889||id==16012?7405u:id;
+        internal static double Total(IEnumerable<uint> ids,bool magic)
+            =>1-ids.GroupBy(Family).Aggregate(1d,(left,g)=>left*(1-g.Max(id=>Rate(id,magic))));
+        void CheckFloor(int row,SimLogicBase logic)
+        {
+            double now=scheduler.ElapsedSeconds;
+            bool magic=plan.Damage[row]=="魔法";
+            Cast[] active;
+            lock(gate)active=history.Where(c=>Rate(c.Id,magic)>0&&now-c.Time<Duration(c.Id)).ToArray();
+            var totals=Enumerable.Range(0,8).Select(i=>Total(active.Where(c=>Enemy(c.Id)||
+                (c.Id==188&&c.Ground.HasValue?Inside(Party[i].Pos,c.Ground.Value,15,0,false):c.Hits.Contains(i))).Select(c=>c.Id),magic)).ToArray();
+            var missed=Enumerable.Range(0,8).Where(i=>totals[i]+1e-8<plan.Floors[row]).ToArray();
+            string label=$"第 {row} 行 {plan.Damage[row]}团减 ≥ {plan.Floors[row]:P1}，达标 {8-missed.Length}/8";
+            if(8-missed.Length>=plan.Minimum){ok++;GameChat.SendEcho("［减奶 ✓］"+label);}
+            else{
+                failed++;
+                logic.ReportPracticeMistake(missed,label+" "+string.Join("、",missed.Select(i=>P2减伤奶轴.Roles[i]+totals[i].ToString("P1"))));
+            }
+        }
+        internal void Append(SimTimeline tl,int first,int last,SimActor boss,SimLogicBase logic)
+        {
+            currentBoss=boss;
+            if(first==8)tl.At(.01,()=>GameChat.SendEcho("［P2 减奶］"+(plan.Sample?"内置示例":"已导入")+" "+plan.Items.Count+" 项，本人 "+plan.Items.Count(e=>e.Slot==self)+" 项。"),"减奶计划");
+            foreach(var e in plan.Items.Where(x=>x.Row>=first&&x.Row<=last)){
+                double time=Times[e.Row-8];
+                double grace=Duration(e.Id)==0&&e.Row!=55?2:0;
+                if(e.Slot==self)tl.At(Math.Max(0,time-5),()=>GameChat.SendEcho("［减奶准备］"+e.Event+" · "+e.Name),"本人减奶提示");
+                else tl.At(Math.Max(.01,time-(Duration(e.Id)>0?1:.1)),()=>Auto(e,boss),"队友 "+e.Name);
+                if(plan.Floors.ContainsKey(e.Row)&&Rate(e.Id,true)>0)continue;
+                tl.At(Math.Max(.03,time+grace),()=>Check(e,boss,logic,grace),"检查 "+e.Name);
+            }
+            foreach(int row in plan.Floors.Keys.Where(r=>r>=first&&r<=last))
+                tl.At(Math.Max(.03,Times[row-8]),()=>CheckFloor(row,logic),"最低团减");
+            if(last==55)tl.At(76.91,()=>GameChat.SendEcho($"［减奶汇总］通过 {ok}，失误 {failed}。"),"减奶结果");
+        }
+    }
+}

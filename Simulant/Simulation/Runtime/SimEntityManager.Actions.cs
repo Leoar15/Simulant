@@ -458,8 +458,11 @@ namespace Simulant.Simulation.Runtime
             }
         }
 
+        internal Simulant.Content.U6a.Presets.P2SupportRun SupportRun;
         internal void PublishPlayerAction(PlayerActionResult result)
         {
+            if (!result.IsAutoAttack)
+                PluginHost.Instance?.PlayerActions.EncounterEntities?.SupportRun?.Record(result);
             lock (_gate)
                 foreach (var owned in _statuses.Where(status => status.OnAction != null &&
                     status.Source.Identity == result.Source.Identity).ToArray())

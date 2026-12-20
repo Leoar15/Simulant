@@ -71,6 +71,7 @@ namespace Simulant.Content.U6a.Presets
             _start=Scheduler.ElapsedSeconds;
             if(!IsStage)for(int s=0;s<8;s++)Party[s].Pos=P2SanctityPlan.C+new Vector2((s%4-1.5f)*.4f,s<4?1:-1);
             var tl=new SimTimeline(); AppendFront(tl);
+            EntityManager.SupportRun?.Append(tl,35,40,_boss,this);
             Scheduler.PlayAt(tl,_start,_start);
         }
         internal void AppendFront(SimTimeline tl)

@@ -124,6 +124,7 @@ namespace Simulant.Content.U6a.Presets
     {
         internal readonly int Slot, Phase, Single, Retry, First, Last, Scenery;
         internal readonly bool Moogle;
+        internal P2Sheet Support;
         private int _checkpoint;
         private readonly int[] _mistakes = new int[DsrRoutePlan.Count];
         private readonly int[] _personalMistakes = new int[DsrRoutePlan.Count];
@@ -209,6 +210,7 @@ namespace Simulant.Content.U6a.Presets
         [SimOption] public int SinglePhase {get;set;}
         [SimOption] public int RetryMode {get;set;}
         private DsrRouteProgress _progress;
+        protected override List<AutoRole> PartyRoles() => _progress?.Support?.Jobs.Select(AutoRole.Fixed).ToList() ?? base.PartyRoles();
         private DsrRouteAttempt _attempt;
         private SimScheduleScope _scope;
         private SimLogicBase _child;
@@ -238,6 +240,7 @@ namespace Simulant.Content.U6a.Presets
         protected override void BuildTimeline(SimTimeline timeline)
         {
             _attempt=new DsrRouteAttempt(_progress);
+            if(_progress.Support!=null) EntityManager.SupportRun=new P2SupportRun(_progress.Support,PlayerSlot-1,EntityManager,Scheduler);
             timeline.At(0,()=>GeneratePartyMembers(PlayerSlot,()=>{ Queue(_progress.AttemptStart,true); WatchPlayer(); }),"连练小队就位");
         }
         private void CheckPlayer()
