@@ -59,8 +59,8 @@ namespace Simulant.Content.U6a.Presets
 
     internal abstract class DsrSupportPreset : 单阶段连练
     {
-        public override string Name => $"P{PhaseNumber} 单人减伤与奶轴（Excel）";
-        public override string Description => (PhaseNumber==4?"自动读取 P3 页龙眼和 P4 页回溯。":"读取对应阶段页。")+"纯净版 v2.01。勾选减伤、下拉选择治疗后保存，重新开始读取。本人用当前职业，其他位置按配置。DY 列可填最低团减（如 20%），该行团减按总量判定。单奶默认给当前主坦。留空路径使用示例。";
+        public override string Name => $"P{PhaseNumber} 减伤与奶轴（单人 / 联机）";
+        public override string Description => (PhaseNumber==4?"自动读取 P3 页龙眼和 P4 页回溯。":"读取对应阶段页。")+"联机请点「绝龙诗联机」，房主选择 Excel、阵容和覆盖人数。真人按本人职业施放，空位由 AI 按表释放。每轮重读纯净版 v2.01，DY 列可填最低团减（如 20%）。单奶默认给当前主坦。单人可留空使用示例。";
         internal static readonly string[] Roles="MT ST H1 H2 D1 D2 D3 D4".Split(' ');
         internal static readonly string[] Groups={"PLD WAR DRK GNB","WHM AST SCH SGE","MNK DRG NIN SAM RPR VPR BRD MCH DNC BLM SMN RDM PCT"};
         protected DsrSupportPreset(int phase):base(phase)
@@ -70,7 +70,7 @@ namespace Simulant.Content.U6a.Presets
                 Options.AddRange(new P7完整().Options.Where(o=>o.PropertyName!="PlayerSlot" && o.PropertyName!="UseMoogleGuide" && o.PropertyName!="PlayEnrage"));
                 Options.Add(new CheckBoxOption("PlayEnrage","练至无尽顿悟剑（含末段减奶）",true));
             }
-            Options.Add(new FilePathOption("SupportPath","减伤表（空为示例）","","Excel (*.xlsx)|*.xlsx"));
+            Options.Add(new FilePathOption("SupportPath","减伤表（联机房主必选）","","Excel (*.xlsx)|*.xlsx"));
             var counts=new Map<int>();
             for(int i=1;i<=8;i++)counts[i]=i+" 人";
             Options.Add(new ComboBoxOption<int>("Coverage","群体最低覆盖",8,counts));
@@ -81,7 +81,9 @@ namespace Simulant.Content.U6a.Presets
                 Options.Add(new ComboBoxOption<int>("Job"+i,Roles[i]+" 模拟职业",defaults[i],jobs));
             }
         }
-        internal override object CaptureOptions(PluginHost host)
+        internal override object CaptureOptions(PluginHost host) => CreateSnapshot(ReadSheet(host));
+
+        internal P2Sheet ReadSheet(PluginHost host)
         {
             int slot=Read("PlayerSlot");
             var jobs=Enumerable.Range(0,8).Select(i=>(Job)Read("Job"+i)).ToArray();
@@ -95,8 +97,16 @@ namespace Simulant.Content.U6a.Presets
             var path=Options.OfType<FilePathOption>().Single().GetValue();
             var sheet=P2Sheet.LoadPhase(path,jobs,Read("Coverage"),PhaseNumber);
             sheet.Player=slot;
+            return sheet;
+        }
+
+        // Guests use the host's jobs and thresholds without reading any local workbook.
+        internal object CreateSnapshot(P2Sheet sheet)
+        {
+            if(sheet.Phase!=PhaseNumber||sheet.Player!=Read("PlayerSlot"))
+                throw new InvalidOperationException("减奶安排与当前阶段或位置不一致，请重新入房。");
             if(PhaseNumber==7)return sheet;
-            return new DsrRouteProgress(slot,PhaseNumber,1,1,Read("Scenery"),true){Support=sheet};
+            return new DsrRouteProgress(sheet.Player,PhaseNumber,1,1,Read("Scenery"),true){Support=sheet};
         }
     }
 

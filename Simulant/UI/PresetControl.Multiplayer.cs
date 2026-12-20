@@ -120,7 +120,7 @@ namespace Simulant.UI
                 body.Controls.Add(Row(0, _test, _start, _stop, _leave), 0, 8);
                 _note.Font = WorkbenchTheme.SmallFont;
                 body.Controls.Add(_note, 0, 9);
-                var foot = Line(WorkbenchTheme.Yellow, _ui._preset is P2减伤奶轴 ? "减奶由房主判定，真人自行释放，空位由 AI 补齐。" : "仅同步走位和朝向。P7 以正北为基准。关闭窗口会离房。");
+                var foot = Line(WorkbenchTheme.Yellow, _ui._preset is DsrSupportPreset ? "减奶由房主判定，真人自行释放，空位由 AI 补齐。" : "仅同步走位和朝向。P7 以正北为基准。关闭窗口会离房。");
                 foot.Font = WorkbenchTheme.SmallFont;
                 body.Controls.Add(foot, 0, 10);
                 Controls.Add(body);
@@ -219,7 +219,7 @@ namespace Simulant.UI
                 _test.Enabled = _start.Enabled;
                 _stop.Enabled = online && !idle && !_ending;
                 _leave.Enabled = online;
-                _note.Text = _ui._preset is P2减伤奶轴 ? "房主选择 Excel、阵容和最低人数。队员只需选对位置，职业与房主安排一致。\r\n入房后由房主启动。只与信任的朋友分享邀请。" : online
+                _note.Text = _ui._preset is DsrSupportPreset ? "房主选择 Excel、阵容和最低覆盖人数。队员无需导表，职业须与位置匹配。\r\n全员使用相同版本、阶段和场景选项，由房主开始练习。" : online
                     ? "入房后由房主开始。随时可以停止本轮。更换职能、预设或攻略前请先离房。\r\n本机红叉按本机判定，房间显示房主统计。"
                     : "所有人使用同一版 DLL、相同预设和选项，职能各不相同。个人分工选随机。\r\n加入即同意由房主启动本预设。只与信任的朋友分享邀请。";
                 RefreshSummary();
@@ -377,10 +377,12 @@ namespace Simulant.UI
                         throw new InvalidOperationException("请加载区域 968。");
                     var preset = _ui._preset;
                     object snapshot;
-                    P2Sheet received=null;
-                    if(preset is P2减伤奶轴 && !_owner){
-                        Status("等待房主发送 P2 减奶安排…");
-                        received=await SupportPlan.Receive(round,()=>!_closed&&round==_round&&!_ending);
+                    var support = preset as DsrSupportPreset;
+                    P2Sheet received = null;
+                    if (support != null && !_owner)
+                    {
+                        Status($"等待房主发送 P{support.PhaseNumber} 减奶安排…");
+                        received = await SupportPlan.Receive(round, support.PhaseNumber, ()=>!_closed&&round==_round&&!_ending);
                         if(_closed||round!=_round||_ending)return;
                         CheckEnvironment();
                         CheckSettings();
@@ -397,16 +399,16 @@ namespace Simulant.UI
                             var job=received.Jobs[round.Slot-1];
                             if(_ui._host.EntityProvider.GetMyself()?.Job!=job)
                                 throw new InvalidOperationException("房主将 "+DsrSettings.Role(round.Slot)+" 安排为 "+job+"，请调整职业或位置。");
-                            int scenery=preset.Options.Single(o=>o.PropertyName=="Scenery").GetValue<int>();
-                            snapshot=new DsrRouteProgress(round.Slot,2,1,1,scenery,true){Support=received};
-                        }else{
-                            snapshot=preset.CaptureOptions(_ui._host);
-                            if(preset is P2减伤奶轴){
-                                var sheet=((DsrRouteProgress)snapshot).Support;
-                                if(sheet.Sample)throw new InvalidOperationException("P2 联机请先在预设中选择减伤 Excel，再创建房间。");
-                                SupportPlan.Publish(round,sheet);
-                            }
+                            snapshot = support.CreateSnapshot(received);
                         }
+                        else if (support != null)
+                        {
+                            var sheet = support.ReadSheet(_ui._host);
+                            if (sheet.Sample) throw new InvalidOperationException($"P{support.PhaseNumber} 联机请先在预设中选择减伤 Excel。");
+                            snapshot = support.CreateSnapshot(sheet);
+                            SupportPlan.Publish(round, sheet);
+                        }
+                        else snapshot = preset.CaptureOptions(_ui._host);
                         prepared = _ui.PrepareNextStart(preset.GetInitialPhase(snapshot), false, version);
                     }
                     bool ready = await prepared;
@@ -467,7 +469,7 @@ namespace Simulant.UI
                     Status("本段完成，等待全员转场…");
                 else if (_round.Go)
                     Status("第 " + _round.Number + " 轮   ·   " + (_round.Seen == _round.Mask ?
-                        (_ui._preset is P2减伤奶轴?"正在同步走位和减奶技能":"正在同步走位和朝向") : "等待队友坐标…"));
+                        (_ui._preset is DsrSupportPreset?"正在同步走位和减奶技能":"正在同步走位和朝向") : "等待队友坐标…"));
             }
 
             private void CancelRound(string reason)

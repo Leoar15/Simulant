@@ -25,7 +25,7 @@ namespace Simulant.Multiplayer
         internal readonly string Config;
         internal readonly string Summary;
         internal static bool Supports(SimPresetBase preset) =>
-            preset is DsrGuidePreset && (!(preset is DsrSupportPreset) || preset is P2减伤奶轴) && preset.IsImplemented && preset.TerritoryId == 968;
+            preset is DsrGuidePreset && preset.IsImplemented && preset.TerritoryId == 968;
 
         internal DsrSettings(SimPresetBase preset)
         {
@@ -42,8 +42,8 @@ namespace Simulant.Multiplayer
             {
                 string name = opt.PropertyName;
                 if (string.IsNullOrEmpty(name) || name == "PlayerSlot") continue;
-                if(preset is P2减伤奶轴 && (name=="SupportPath" || name=="Coverage" || name.StartsWith("Job",StringComparison.Ordinal)))continue;
-                if (preset is P7Preset && moogle &&
+                if(preset is DsrSupportPreset && (name=="SupportPath" || name=="Coverage" || name.StartsWith("Job",StringComparison.Ordinal)))continue;
+                if ((preset is P7Preset || preset is P7减伤奶轴) && moogle &&
                     (name == "BaitOrder" || name == "FireStrategy" || name == "TowerGroups")) continue;
                 if (name == "Hints" || name == "Guidance" || name == "ShowDirection" || name == "ShowHints") continue;
                 if (Personal.Contains(name) && opt.GetValue<int>() != 0)

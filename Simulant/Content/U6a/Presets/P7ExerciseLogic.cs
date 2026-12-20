@@ -51,7 +51,7 @@ namespace Simulant.Content.U6a.Presets
 
             if(Session.OptionsSnapshot is P2Sheet sheet){
                 PlayerSlot=sheet.Player;
-                EntityManager.SupportRun=new P2SupportRun(sheet,PlayerSlot-1,EntityManager,Scheduler);
+                EntityManager.SupportRun=new P2SupportRun(sheet,PlayerSlot-1,EntityManager,Scheduler){Link=Session.LinkedRound};
             }
             var jobRole = JobsByRole.FirstOrDefault(entry => entry.Value.Contains(me.Job)).Key;
             _self = PlayerSlot != 0 ? PlayerSlot - 1 : DefaultSlot(jobRole);
@@ -209,6 +209,7 @@ namespace Simulant.Content.U6a.Presets
 
         protected void Finish(SimTimeline timeline, double at)
         {
+            if(Session?.LinkedRound!=null && Session.OptionsSnapshot is P2Sheet)at+=1.2;
             timeline.At(at, () =>
             {
                 var summary = PracticeCompletion($"［绝龙诗］{_preset.Name}练习完成，全队无失误。");

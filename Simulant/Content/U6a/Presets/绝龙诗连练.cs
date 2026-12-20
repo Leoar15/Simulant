@@ -292,7 +292,11 @@ namespace Simulant.Content.U6a.Presets
                     });
                 child.IsStage=true; child.Session=Session; child.Scheduler=scheduler; child.EntityManager=EntityManager;
                 child.Random=new Random(unchecked(Session.RandomSeed*397^index));
-                child.FinishTimeline=()=>scheduler.ScheduleAfter(0,()=>FinishSection(ticket,scope,child),"结束"+name,false,scheduler.RootScope);
+                // Keep the chapter alive for late verdicts. The last eye row can have
+                // two seconds of healing grace plus the transit window after the hit.
+                double hold=EntityManager.SupportRun?.Link==null?0:
+                    index==DsrRoutePlan.First(4)?2.5:index==_progress.Last?1.2:0;
+                child.FinishTimeline=()=>scheduler.ScheduleAfter(hold,()=>FinishSection(ticket,scope,child),"结束"+name,false,scheduler.RootScope);
                 child.LoadOptionsFrom(preset.Options);
                 GameChat.SendEcho($"［绝龙诗连练 P{_progress.Phase} 起／第 {Session.AttemptNumber} 次］第 {index-_progress.First+1}/{_progress.Last-_progress.First+1} 项　{name}");
                 child.Start();

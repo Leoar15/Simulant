@@ -53,6 +53,30 @@ namespace Simulant.Content.U6a.Presets
                 199.892,202.072,202.072,203.145,203.145,204.218,204.218,205.291,205.291,206.364,206.364,207.437,
                 207.437,214,214,218,218,230.518,233.748,236.798},
         };
+        // 138–156 are P3 sheet rows 38–56. They play only in the first half of P4.
+        internal static bool IsRow(int phase,int key)
+        {
+            if(phase<1||phase>7)return false;
+            if(phase==4&&key>=138&&key<=156)return true;
+            return key>=8&&key<=(phase==3?37:Last[phase]);
+        }
+
+        internal static bool IsSegment(int phase,int first)
+        {
+            if(first==8)return phase>=1&&phase<=7;
+            switch(phase){
+                case 2:return first==14||first==35||first==41;
+                case 3:return first==10;
+                case 4:return first==138;
+                case 5:return first==13||first==36;
+                case 7:return first==11||first==12;
+                default:return false;
+            }
+        }
+
+        internal static string RowLabel(int phase,int key)
+            => (key>=100?"P3 页龙眼":"P"+phase+" 页")+"第 "+(key%100)+" 行";
+
         internal static double At(int phase,int key)=>key>=100?Seconds[3][key-108]:Seconds[phase][key-8];
         internal static void Validate(int page,Func<string,string> get)
         {
