@@ -97,6 +97,7 @@ namespace Simulant.Content.U6a.Presets
                 else End(t,85.9);
             } else if(Segment==1) {Slashes(t,2);End(t,16.2);}
             else {Chains(t,2);End(t,11);}
+            EntityManager.SupportRun?.Append(t,8,86,_axe,this,166.75,_sword);
             Play(t);
         }
         private void End(SimTimeline t,double when)

@@ -59,10 +59,16 @@ namespace Simulant.Content.U6a.Presets
                 bool late = this is P3阶段末段逻辑;
                 var ready = WhenAllActorsReady(Divers.Length + (late ? 2 : 1), () =>
                 {
-                    Origin = Scheduler.ElapsedSeconds;
+                    double warmup=EntityManager.SupportRun==null?0:5;
+                    Origin = Scheduler.ElapsedSeconds+warmup;
                     EntityManager.SetCombatTarget(Boss);
                     var exercise = new SimTimeline();
                     Arrange(exercise);
+                    if(warmup>0){
+                        var intro=new SimTimeline();
+                        EntityManager.SupportRun.Append(intro,8,9,Boss,this,shift:warmup);
+                        Play(intro);
+                    }
                     Scheduler.PlayAt(exercise, Origin, Origin);
                 });
                 EntityManager.SpawnNetworkBNpc(new NetworkNpcSpawnSpec

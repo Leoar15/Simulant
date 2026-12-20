@@ -60,6 +60,7 @@ namespace Simulant.Content.U6a.Presets
                 BeginWrath();
             },"白龙与双枪登场");
             t.Repeat(.1,.15,252,_=>CheckBoundary(Party.Select(p=>p.Pos).ToArray()),"风枪前场边检测");
+            EntityManager.SupportRun?.Append(t,8,12,_tailKing,this);
             Play(t);
         }
         private void PrepareTail(Action ready)

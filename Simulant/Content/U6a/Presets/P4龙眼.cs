@@ -106,6 +106,7 @@ namespace Simulant.Content.U6a.Presets
             t.Repeat(P4EyePlan.Bind+0.01,0.10,424,i=>Tick(),"碰球与接触换线");
             if (UseMoogleGuide) AddRage(t);
             else t.At(62.2,Finish,"结束第四轮");
+            EntityManager.SupportRun?.Append(t,138,156,_eyes[0],this,0,_eyes[1]);
             Play(t);
         }
         // 采用先击破蓝眼的固定进度。仇恨和队友的战斗目标不代替本人的转火操作。

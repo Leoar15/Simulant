@@ -42,6 +42,7 @@ namespace Simulant.Content.U6a.Presets
         public P3尼德霍格全程逻辑(PluginHost host,SimPresetBase preset) : base(host,preset) {}
         protected override void Arrange(SimTimeline tl)
         {
+            EntityManager.SupportRun?.Append(tl,10,37,Boss,this,120.8);
             Attach(tl,true,MyNumber);
         }
     }

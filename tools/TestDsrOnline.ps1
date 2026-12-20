@@ -12,9 +12,13 @@ $round=$a.GetType('Simulant.Multiplayer.DsrRound',$true)
 $pc=$a.GetType('Simulant.UI.PresetControl',$true)
 $base=$a.GetType('Simulant.Content.U6a.Presets.DsrGuidePreset',$true)
 $presets=@($a.GetTypes() | Where-Object { !$_.IsAbstract -and $base.IsAssignableFrom($_) })
-$solo=@($presets | Where-Object { $_.Name -like 'P2*Excel*' -or $_.GetField('Roles',$static) -and $_.GetField('Groups',$static) })
-if($solo.Count -ne 1 -or $cfg.GetMethod('Supports',$static).Invoke($null,[object[]]@([Activator]::CreateInstance($solo[0])))){throw 'Expected one offline support preset'}
-$presets=@($presets | Where-Object { $_ -ne $solo[0] })
+$support=$a.GetType('Simulant.Content.U6a.Presets.DsrSupportPreset',$true)
+$solo=@($presets | Where-Object { $support.IsAssignableFrom($_) })
+if($solo.Count -ne 7){throw 'Expected seven offline support presets'}
+foreach($type in $solo){
+    if($cfg.GetMethod('Supports',$static).Invoke($null,[object[]]@([Activator]::CreateInstance($type)))){throw "Online support enabled for $type"}
+}
+$presets=@($presets | Where-Object { !$support.IsAssignableFrom($_) })
 if($presets.Count -ne 29){throw 'Expected 29 DSR presets'}
 $editor=[Activator]::CreateInstance($pc)
 function Get-TestSettings($preset){

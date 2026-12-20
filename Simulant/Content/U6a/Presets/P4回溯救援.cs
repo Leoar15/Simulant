@@ -113,6 +113,7 @@ namespace Simulant.Content.U6a.Presets
             t.At(P4RewindPlan.Pierce,()=>_spear.Cast(26971u,target:_guard,castTime:11,executeOnFinish:false),"贯穿读条");
             t.Repeat(P4RewindPlan.Targetable+0.03,0.12,112,k=>ObserveTarget(),"观察玩家转火");
             t.At(P4RewindPlan.End,EndExercise,"转火检查结束");
+            EntityManager.SupportRun?.Append(t,8,45,_caster,this,49,_spear);
             Play(t);
         }
         private bool TankHasLevelThree()

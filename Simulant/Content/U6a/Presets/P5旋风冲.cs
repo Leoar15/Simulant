@@ -161,6 +161,7 @@ namespace Simulant.Content.U6a.Presets
                 if (IsStage || Session.TrySetResult(SimSessionResult.Cleared)) GameChat.SendEcho(PracticeCompletion("［一运旋风冲］全队通过。"));
                 FinishTimeline();
             }, "回收场地物件和小队");
+            EntityManager.SupportRun?.Append(timeline,13,35,_tailKing,this);
             Play(timeline);
         }
 

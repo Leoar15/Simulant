@@ -40,12 +40,19 @@ namespace Simulant.Content.U6a.Presets
             Helpers = new SimActor[helperCount];
         }
 
+        protected override List<AutoRole> PartyRoles() => Session?.OptionsSnapshot is P2Sheet sheet
+            ? sheet.Jobs.Select(AutoRole.Fixed).ToList() : base.PartyRoles();
+
         protected sealed override void BuildTimeline(SimTimeline timeline)
         {
             var me = _host.EntityProvider.GetMyself();
             if (me == null || !me.IsAlive)
                 throw new InvalidOperationException("未找到可参与绝龙诗 P7 练习的本机角色。");
 
+            if(Session.OptionsSnapshot is P2Sheet sheet){
+                PlayerSlot=sheet.Player;
+                EntityManager.SupportRun=new P2SupportRun(sheet,PlayerSlot-1,EntityManager,Scheduler);
+            }
             var jobRole = JobsByRole.FirstOrDefault(entry => entry.Value.Contains(me.Job)).Key;
             _self = PlayerSlot != 0 ? PlayerSlot - 1 : DefaultSlot(jobRole);
             timeline.At(0, () => GeneratePartyMembers(_self + 1, PrepareEnemies), "准备绝龙诗 P7 小队");
@@ -103,7 +110,30 @@ namespace Simulant.Content.U6a.Presets
                 Party[slot].Heading = Heading(Center - Party[slot].Pos);
             }
 
+            if(Session.OptionsSnapshot is P2Sheet sheet){
+                var intro=new SimTimeline();
+                bool transition=sheet.Items.Any(i=>i.Row<11)||sheet.Floors.Keys.Any(i=>i<11);
+                double delay=transition?38:6;
+                if(transition)EntityManager.SupportRun.Append(intro,8,10,Boss,this);
+                GameChat.SendEcho("［P7 减奶］"+delay+" 秒后异史终结，转场按表检查。");
+                intro.At(delay-5,()=>GameChat.SendEcho("［P7 减奶］异史终结还有 5 秒。"),"开场准备");
+                if(transition){
+                    intro.At(5,()=>Helpers[0].ExecuteActionEffectAt(0x717Au,new Vector3(Center,0),0,hitTargets:Party,damageHits:false),"苦闷咆哮");
+                    intro.At(22,()=>Helpers[1].ExecuteActionEffectAt(0x71E4u,new Vector3(Center,0),0,hitTargets:Party,damageHits:false),"冲击波");
+                }
+                EntityManager.SupportRun.Append(intro,11,11,Boss,this,shift:delay);
+                intro.At(delay,StartExerciseClock,"异史终结");
+                Play(intro);
+                return;
+            }
+            StartExerciseClock();
+        }
+
+        private void StartExerciseClock()
+        {
             var timeline = BuildExercise();
+            if(EntityManager.SupportRun!=null&&this is P7完整Logic full)
+                EntityManager.SupportRun.Append(timeline,12,full.PlayEnrage?99:96,Boss,this,full.PlayEnrage?237.93:223.9);
             Origin = Scheduler.ElapsedSeconds;
             Scheduler.PlayAt(timeline, Origin, Origin);
         }

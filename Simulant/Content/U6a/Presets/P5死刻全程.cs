@@ -164,6 +164,7 @@ namespace Simulant.Content.U6a.Presets
             tl.At(27.50,()=>{PlaceFullNpc(_knight,DothPlan.Center); PlaceFullNpc(_mage,FullDothPlan.Bearing(90*_quarter+90,9));},"击退骑士入场");
             tl.Repeat(0.5,.1,310,_=>CheckDothBoundary(),"前段场边检测");
             if(UseMoogleGuide) AddMoogleMeteors(tl);
+            EntityManager.SupportRun?.Append(tl,36,56,_thordan,this,91.6);
             Play(tl);
         }
         private void RouteFull(int step,double arrive,double hold)

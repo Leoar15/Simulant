@@ -25,7 +25,7 @@ namespace Simulant.Multiplayer
         internal readonly string Config;
         internal readonly string Summary;
         internal static bool Supports(SimPresetBase preset) =>
-            preset is DsrGuidePreset && !(preset is P2减伤奶轴) && preset.IsImplemented && preset.TerritoryId == 968;
+            preset is DsrGuidePreset && !(preset is DsrSupportPreset) && preset.IsImplemented && preset.TerritoryId == 968;
 
         internal DsrSettings(SimPresetBase preset)
         {

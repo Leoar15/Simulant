@@ -13,21 +13,68 @@ using Job = Simulant.Game.FFCS.Client.Game.Character.Job;
 
 namespace Simulant.Content.U6a.Presets
 {
-    [PhaseSelectionOrder(2.02)]
-    internal sealed class P2减伤奶轴 : 单阶段连练
+    [PhaseSelectionOrder(1.02)]
+    internal sealed class P1减伤奶轴 : DsrSupportPreset
     {
+        public P1减伤奶轴():base(1) {}
+        public override PhaseData Phase => U6a.P1;
+    }
+    [PhaseSelectionOrder(2.02)]
+    internal sealed class P2减伤奶轴 : DsrSupportPreset
+    {
+        public P2减伤奶轴():base(2) {}
         public override PhaseData Phase => U6a.P2;
-        public override string Name => "P2 单人减伤与奶轴（Excel）";
-        public override string Description => "纯净版 v2.01 的 P2_托尔丹页。勾选减伤、下拉选择治疗后保存，重新开始读取。本人用当前职业，其他位置按配置。DY 列可填最低团减（如 20%），该行团减按总量判定。单奶默认给当前主坦。留空路径使用示例。";
+    }
+    [PhaseSelectionOrder(3.02)]
+    internal sealed class P3减伤奶轴 : DsrSupportPreset
+    {
+        public P3减伤奶轴():base(3) {}
+        public override PhaseData Phase => U6a.P3;
+    }
+    [PhaseSelectionOrder(4.02)]
+    internal sealed class P4减伤奶轴 : DsrSupportPreset
+    {
+        public P4减伤奶轴():base(4) {}
+        public override PhaseData Phase => U6a.P4;
+    }
+    [PhaseSelectionOrder(5.02)]
+    internal sealed class P5减伤奶轴 : DsrSupportPreset
+    {
+        public P5减伤奶轴():base(5) {}
+        public override PhaseData Phase => U6a.P5;
+    }
+    [PhaseSelectionOrder(6.02)]
+    internal sealed class P6减伤奶轴 : DsrSupportPreset
+    {
+        public P6减伤奶轴():base(6) {}
+        public override PhaseData Phase => U6a.P6;
+    }
+    [PhaseSelectionOrder(7.02)]
+    internal sealed class P7减伤奶轴 : DsrSupportPreset
+    {
+        public P7减伤奶轴():base(7) {}
+        public override PhaseData Phase => U6a.P7;
+        public override Type SimLogicType => typeof(P7完整Logic);
+    }
+
+    internal abstract class DsrSupportPreset : 单阶段连练
+    {
+        public override string Name => $"P{PhaseNumber} 单人减伤与奶轴（Excel）";
+        public override string Description => (PhaseNumber==4?"自动读取 P3 页龙眼和 P4 页回溯。":"读取对应阶段页。")+"纯净版 v2.01。勾选减伤、下拉选择治疗后保存，重新开始读取。本人用当前职业，其他位置按配置。DY 列可填最低团减（如 20%），该行团减按总量判定。单奶默认给当前主坦。留空路径使用示例。";
         internal static readonly string[] Roles="MT ST H1 H2 D1 D2 D3 D4".Split(' ');
         internal static readonly string[] Groups={"PLD WAR DRK GNB","WHM AST SCH SGE","MNK DRG NIN SAM RPR VPR BRD MCH DNC BLM SMN RDM PCT"};
-        public P2减伤奶轴():base(2)
+        protected DsrSupportPreset(int phase):base(phase)
         {
+            if(phase==7){
+                Options.RemoveAll(o=>o.PropertyName=="Scenery");
+                Options.AddRange(new P7完整().Options.Where(o=>o.PropertyName!="PlayerSlot" && o.PropertyName!="UseMoogleGuide" && o.PropertyName!="PlayEnrage"));
+                Options.Add(new CheckBoxOption("PlayEnrage","练至无尽顿悟剑（含末段减奶）",true));
+            }
             Options.Add(new FilePathOption("SupportPath","减伤表（空为示例）","","Excel (*.xlsx)|*.xlsx"));
             var counts=new Map<int>();
             for(int i=1;i<=8;i++)counts[i]=i+" 人";
             Options.Add(new ComboBoxOption<int>("Coverage","群体最低覆盖",8,counts));
-            var defaults=new[]{19,32,24,28,22,34,23,35};
+            var defaults=new[]{21,32,24,28,22,34,23,35};
             for(int i=0;i<8;i++){
                 var jobs=new Map<int>();
                 foreach(var j in Groups[Math.Min(2,i/2)].Split(' ')) jobs[(int)(Job)Enum.Parse(typeof(Job),j)]=j;
@@ -46,14 +93,17 @@ namespace Simulant.Content.U6a.Presets
             if(!Groups[Math.Min(2,(slot-1)/2)].Split(' ').Contains(jobs[slot-1].ToString()) || jobs.Distinct().Count()!=8)
                 throw new InvalidOperationException("本人以当前职业为准，请检查职能和重复职业（同职业共用一列）。");
             var path=Options.OfType<FilePathOption>().Single().GetValue();
-            return new DsrRouteProgress(slot,2,1,1,Read("Scenery"),true)
-                {Support=P2Sheet.Load(path,jobs,Read("Coverage"))};
+            var sheet=P2Sheet.LoadPhase(path,jobs,Read("Coverage"),PhaseNumber);
+            sheet.Player=slot;
+            if(PhaseNumber==7)return sheet;
+            return new DsrRouteProgress(slot,PhaseNumber,1,1,Read("Scenery"),true){Support=sheet};
         }
     }
 
     internal sealed class P2Sheet
     {
         internal Job[] Jobs;
+        internal int Phase,Player;
         internal int Minimum;
         internal bool Sample;
         internal readonly Dictionary<int,double> Floors=new Dictionary<int,double>();
@@ -94,10 +144,16 @@ namespace Simulant.Content.U6a.Presets
                 return XElement.Load(reader);
         }
         static string Text(XElement e)=>string.Concat(e.Descendants().Where(x=>x.Name.LocalName=="t").Select(x=>x.Value));
-        internal static P2Sheet Load(string path,Job[] jobs,int minimum)
+        internal static P2Sheet Load(string path,Job[] jobs,int minimum)=>LoadPhase(path,jobs,minimum,2);
+        internal static P2Sheet LoadPhase(string path,Job[] jobs,int minimum,int phase)
         {
-            var plan=new P2Sheet{Jobs=jobs,Minimum=minimum,Sample=string.IsNullOrWhiteSpace(path)};
+            var plan=new P2Sheet{Phase=phase,Jobs=jobs,Minimum=minimum,Sample=string.IsNullOrWhiteSpace(path)};
             if(plan.Sample){
+                if(phase!=2){
+                    DsrSupportClock.Example(phase,plan.Add);
+                    if(plan.Items.Count==0)throw new InvalidDataException("示例阵容为战黑白学龙武诗赤，请选择相应职业或导入自己的表格。");
+                    return plan;
+                }
                 foreach(var job in jobs){
                     var group=P2减伤奶轴.Groups[0].Split(' ').Contains(job.ToString())?"血仇":
                         "MNK DRG NIN SAM RPR VPR".Split(' ').Contains(job.ToString())?"牵制":
@@ -110,8 +166,10 @@ namespace Simulant.Content.U6a.Presets
             using(var file=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite))
             using(var z=new ZipArchive(file,ZipArchiveMode.Read)){
                 XNamespace ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-                var tab=Read(z,"xl/workbook.xml").Descendants(ns+"sheet").SingleOrDefault(x=>(string)x.Attribute("name")=="P2_托尔丹");
-                if(tab==null)throw new InvalidDataException("找不到 P2_托尔丹 页。");
+                foreach(int page in phase==4?new[]{3,4}:new[]{phase}){
+                string prefix="P"+page+"_";
+                var tab=Read(z,"xl/workbook.xml").Descendants(ns+"sheet").SingleOrDefault(x=>((string)x.Attribute("name")??"").StartsWith(prefix,StringComparison.Ordinal));
+                if(tab==null)throw new InvalidDataException("找不到工作表 "+prefix);
                 var rel=tab.Attributes().Single(x=>x.Name.LocalName=="id").Value;
                 var target=Read(z,"xl/_rels/workbook.xml.rels").Elements().Single(x=>(string)x.Attribute("Id")==rel).Attribute("Target").Value;
                 var strings=z.GetEntry("xl/sharedStrings.xml")==null?new string[0]:Read(z,"xl/sharedStrings.xml").Elements(ns+"si").Select(Text).ToArray();
@@ -122,12 +180,16 @@ namespace Simulant.Content.U6a.Presets
                     cells[(string)c.Attribute("r")]=(t=="s"?strings[int.Parse(v)]:t=="inlineStr"?Text(c):v).Trim();
                 }
                 string Get(string key)=>cells.TryGetValue(key,out var v)?v:"";
-                if(Get("F15")!="百雷"||Get("F31")!="天踵"||Get("F52")!="万物终结")
+                DsrSupportClock.Validate(page,Get);
+                if(page==2 && (Get("F15")!="百雷"||Get("F31")!="天踵"||Get("F52")!="万物终结"))
                     throw new InvalidDataException("P2 行号与纯净版 v2.01 不一致，请保持机制行顺序。");
                 var cols="J K L M N O P Q R S T U V W X Y Z AA AB AC AD AE AF AG AH AI AK AL AM AN AP AQ AR AS AT AU AW AX AY AZ BA BC BD BE BF BG BI BL BM BN BO BQ BU".Split(' ');
                 var owners="PLD PLD WAR DRK DRK GNB GNB WHM SCH SCH SCH AST SGE SGE MNK DRG NIN SAM RPR BRD MCH DNC BLM SMN RDM RDM PLD PLD PLD PLD DRK DRK DRK DRK DRK DRK WAR WAR WAR WAR WAR GNB GNB GNB GNB GNB PLD WAR WAR WAR WAR DNC MNK".Split(' ');
                 var heals="BW BY CA CC CE CJ CL CN CP CR CW CY DA DC DE DJ DL DN DP DR".Split(' ');
-                for(int row=8;row<=55;row++){
+                int start=page==3&&phase==4?38:8;
+                int end=page==3&&phase==3?37:DsrSupportClock.Last[page];
+                for(int row=start;row<=end;row++){
+                    int key=page==3&&phase==4?row+100:row;
                     string label=Get("F"+row);
                     string raw=Get("DY"+row);
                     if(raw!=""&&raw!="0"){
@@ -135,22 +197,23 @@ namespace Simulant.Content.U6a.Presets
                             throw new InvalidDataException("DY"+row+" 应填写 0% 到 100% 之间的比例。");
                         var type=Get("H"+row);
                         if(type!="物理"&&type!="魔法")throw new InvalidDataException("DY"+row+" 仅支持标明物理或魔法的行。");
-                        plan.Floors[row]=percent>1||raw.EndsWith("%")?percent/100:percent;
-                        plan.Damage[row]=type;
+                        plan.Floors[key]=percent>1||raw.EndsWith("%")?percent/100:percent;
+                        plan.Damage[key]=type;
                     }
                     for(int i=0;i<cols.Length;i++){
                         string col=cols[i],v=Get(col+row);
                         if(v==""||v=="0"||v=="FALSE")continue;
                         if(v!="1"&&v!="TRUE"&&v!="√"&&v!="✓")throw new InvalidDataException(col+row+" 请勾选或填 1");
-                        plan.Add((Job)Enum.Parse(typeof(Job),owners[i]),row,col=="BC"?"星云":Get(col+"6"),label);
+                        plan.Add((Job)Enum.Parse(typeof(Job),owners[i]),key,col=="BC"?"星云":Get(col+"6"),label);
                     }
                     for(int i=0;i<heals.Length;i++){
                         var name=Get(heals[i]+row);
-                        if(name!=""&&name!="无"&&name!="0")plan.Add(new[]{Job.WHM,Job.SCH,Job.AST,Job.SGE}[i/5],row,name,label);
+                        if(name!=""&&name!="无"&&name!="0")plan.Add(new[]{Job.WHM,Job.SCH,Job.AST,Job.SGE}[i/5],key,name,label);
                     }
                 }
             }
-            if(plan.Items.Count==0&&plan.Floors.Count==0)throw new InvalidDataException("当前阵容没有安排。请先在 P2_托尔丹 勾选技能并保存，或清空路径试用示例。");
+            }
+            if(plan.Items.Count==0&&plan.Floors.Count==0)throw new InvalidDataException("当前阵容没有安排。请先在对应阶段页勾选技能并保存，或清空路径试用示例。");
             return plan;
         }
         void Add(Job job,int row,string name,string label)

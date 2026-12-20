@@ -98,6 +98,9 @@ namespace Simulant.Content.U6a.Presets
                     Party[i].Pos = Center + new Vector2((i%4 - 1.5f)*.65f, i<4 ? -.8f : .8f);
             var tl = new SimTimeline();
             Append(tl);
+            EntityManager.SupportRun?.Append(tl,8,73,_dark,this,179.95,_white);
+            if(EntityManager.SupportRun!=null)
+                tl.At(180.2,()=>GameChat.SendEcho("［减奶］P6 评分已结束，转场三次伤害在 P7 减奶预设中检查。"),"转场说明");
             Scheduler.PlayAt(tl, _origin, _origin);
         }
 
