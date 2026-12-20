@@ -86,7 +86,9 @@ namespace Simulant.Multiplayer
                 return s.ToArray();
             }
         }
-        internal static P2Sheet Decode(byte[] bytes,int slot,int phase)
+        internal static P2Sheet Decode(byte[] bytes,int slot,int phase) => ReadPhase(bytes,slot,phase,false);
+
+        static P2Sheet ReadPhase(byte[] bytes,int slot,int phase,bool allowEmpty)
         {
             using(var r=new BinaryReader(new MemoryStream(bytes))){
                 Require(slot>=1&&slot<=8&&phase>=1&&phase<=7&&r.ReadByte()==phase);
@@ -107,7 +109,7 @@ namespace Simulant.Multiplayer
                     p.Items.Add(new P2Sheet.Entry{Row=row,Slot=index,Name=name,Event=Labels[row>=100?3:phase][row%100-8]});
                 }
                 int floors=r.ReadByte();
-                Require(floors+count>0);
+                Require(allowEmpty||floors+count>0);
                 for(int i=0;i<floors;i++){
                     int row=r.ReadByte();
                     bool magic=r.ReadBoolean();
@@ -120,9 +122,50 @@ namespace Simulant.Multiplayer
                 return p;
             }
         }
-        internal static void Publish(DsrRound round,P2Sheet plan)
+        // Keep the existing relay's 24-frame preparation budget. Encode everything
+        // before sending so a failed import can never start a partial course.
+        internal static byte[] EncodeCourse(DsrSupportCourse course)
         {
-            var bytes=Encode(plan);
+            using(var stream=new MemoryStream())
+            using(var w=new BinaryWriter(stream)){
+                w.Write((byte)0xC6);
+                w.Write((byte)course.Start);
+                w.Write(course.ResetCooldowns);
+                w.Write((byte)course.Scenery);
+                for(int phase=course.Start;phase<=7;phase++){
+                    var bytes=Encode(course.Plans[phase]);
+                    w.Write(checked((ushort)bytes.Length));
+                    w.Write(bytes);
+                }
+                if(stream.Length>MaxParts*ChunkSize)
+                    throw new InvalidDataException("全程安排超过联机容量，请减少安排或选择较晚的起始阶段。");
+                return stream.ToArray();
+            }
+        }
+
+        internal static DsrSupportCourse DecodeCourse(byte[] bytes,int slot)
+        {
+            Require(bytes.Length<=MaxParts*ChunkSize);
+            using(var r=new BinaryReader(new MemoryStream(bytes))){
+                Require(r.ReadByte()==0xC6);
+                int start=r.ReadByte(),reset=r.ReadByte(),scenery=r.ReadByte();
+                Require(start>=1&&start<=7&&reset<=1&&scenery<=1);
+                var plans=new P2Sheet[8];
+                for(int phase=start;phase<=7;phase++){
+                    int length=r.ReadUInt16();
+                    Require(length>0&&length<=bytes.Length-r.BaseStream.Position);
+                    plans[phase]=ReadPhase(r.ReadBytes(length),slot,phase,true);
+                }
+                Require(r.BaseStream.Position==bytes.Length);
+                return new DsrSupportCourse(plans,start,reset==1,scenery);
+            }
+        }
+
+        internal static void PublishCourse(DsrRound round,DsrSupportCourse course) => PublishBytes(round,EncodeCourse(course));
+        internal static void Publish(DsrRound round,P2Sheet plan) => PublishBytes(round,Encode(plan));
+
+        static void PublishBytes(DsrRound round,byte[] bytes)
+        {
             for(int i=0;i<bytes.Length;i+=ChunkSize){
                 int n=Math.Min(ChunkSize,bytes.Length-i);
                 var part=new byte[n+2];
@@ -132,6 +175,11 @@ namespace Simulant.Multiplayer
             }
         }
         internal static async Task<P2Sheet> Receive(DsrRound round,int phase,Func<bool> active)
+            => Decode(await ReceiveBytes(round,active),round.Slot,phase);
+        internal static async Task<DsrSupportCourse> ReceiveCourse(DsrRound round,Func<bool> active)
+            => DecodeCourse(await ReceiveBytes(round,active),round.Slot);
+
+        static async Task<byte[]> ReceiveBytes(DsrRound round,Func<bool> active)
         {
             using(var data=new MemoryStream()){
                 int part=0;
@@ -141,7 +189,7 @@ namespace Simulant.Multiplayer
                     if(packet==null){await Task.Delay(25);continue;}
                     Require(packet.Length>=5&&packet.Length<=ChunkSize+4&&packet[0]==15&&packet[2]==part++&&part<=MaxParts&&packet[3]<=1);
                     data.Write(packet,4,packet.Length-4);
-                    if(packet[3]==1)return Decode(data.ToArray(),round.Slot,phase);
+                    if(packet[3]==1)return data.ToArray();
                 }
                 throw new InvalidOperationException("未收到房主减奶表，请检查房主导入结果。");
             }

@@ -83,9 +83,8 @@ namespace Simulant.Content.U6a.Presets
         }
         internal override object CaptureOptions(PluginHost host) => CreateSnapshot(ReadSheet(host));
 
-        internal P2Sheet ReadSheet(PluginHost host)
+        protected Job[] ReadJobs(PluginHost host,int slot)
         {
-            int slot=Read("PlayerSlot");
             var jobs=Enumerable.Range(0,8).Select(i=>(Job)Read("Job"+i)).ToArray();
             var player=host.EntityProvider.GetMyself()??throw new InvalidOperationException("请先进入游戏选择本人职业。");
             int duplicate=Array.IndexOf(jobs,player.Job);
@@ -94,8 +93,13 @@ namespace Simulant.Content.U6a.Presets
             jobs[slot-1]=player.Job;
             if(!Groups[Math.Min(2,(slot-1)/2)].Split(' ').Contains(jobs[slot-1].ToString()) || jobs.Distinct().Count()!=8)
                 throw new InvalidOperationException("本人以当前职业为准，请检查职能和重复职业（同职业共用一列）。");
+            return jobs;
+        }
+        internal P2Sheet ReadSheet(PluginHost host)
+        {
+            int slot=Read("PlayerSlot");
             var path=Options.OfType<FilePathOption>().Single().GetValue();
-            var sheet=P2Sheet.LoadPhase(path,jobs,Read("Coverage"),PhaseNumber);
+            var sheet=P2Sheet.LoadPhase(path,ReadJobs(host,slot),Read("Coverage"),PhaseNumber);
             sheet.Player=slot;
             return sheet;
         }
@@ -173,58 +177,71 @@ namespace Simulant.Content.U6a.Presets
                 }
                 return plan;
             }
+            var selected=new P2Sheet[8];
+            selected[phase]=plan;
+            ReadPages(path,selected);
+            if(plan.Items.Count==0&&plan.Floors.Count==0)throw new InvalidDataException("当前阵容没有安排。请先在对应阶段页勾选技能并保存，或清空路径试用示例。");
+            return plan;
+        }
+
+        // One file handle and one pass over the participating sheets. The eyes live
+        // on the P3 worksheet but belong to the P4 simulation.
+        internal static void ReadPages(string path,P2Sheet[] selected)
+        {
             using(var file=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite))
             using(var z=new ZipArchive(file,ZipArchiveMode.Read)){
                 XNamespace ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-                foreach(int page in phase==4?new[]{3,4}:new[]{phase}){
-                string prefix="P"+page+"_";
-                var tab=Read(z,"xl/workbook.xml").Descendants(ns+"sheet").SingleOrDefault(x=>((string)x.Attribute("name")??"").StartsWith(prefix,StringComparison.Ordinal));
-                if(tab==null)throw new InvalidDataException("找不到工作表 "+prefix);
-                var rel=tab.Attributes().Single(x=>x.Name.LocalName=="id").Value;
-                var target=Read(z,"xl/_rels/workbook.xml.rels").Elements().Single(x=>(string)x.Attribute("Id")==rel).Attribute("Target").Value;
+                var book=Read(z,"xl/workbook.xml");
+                var rels=Read(z,"xl/_rels/workbook.xml.rels");
                 var strings=z.GetEntry("xl/sharedStrings.xml")==null?new string[0]:Read(z,"xl/sharedStrings.xml").Elements(ns+"si").Select(Text).ToArray();
-                var cells=new Dictionary<string,string>();
-                foreach(var c in Read(z,target.StartsWith("/")?target.Substring(1):"xl/"+target).Descendants(ns+"c")){
-                    var v=(string)c.Element(ns+"v")??"";
-                    var t=(string)c.Attribute("t");
-                    cells[(string)c.Attribute("r")]=(t=="s"?strings[int.Parse(v)]:t=="inlineStr"?Text(c):v).Trim();
-                }
-                string Get(string key)=>cells.TryGetValue(key,out var v)?v:"";
-                DsrSupportClock.Validate(page,Get);
-                if(page==2 && (Get("F15")!="百雷"||Get("F31")!="天踵"||Get("F52")!="万物终结"))
-                    throw new InvalidDataException("P2 行号与纯净版 v2.01 不一致，请保持机制行顺序。");
-                var cols="J K L M N O P Q R S T U V W X Y Z AA AB AC AD AE AF AG AH AI AK AL AM AN AP AQ AR AS AT AU AW AX AY AZ BA BC BD BE BF BG BI BL BM BN BO BQ BU".Split(' ');
-                var owners="PLD PLD WAR DRK DRK GNB GNB WHM SCH SCH SCH AST SGE SGE MNK DRG NIN SAM RPR BRD MCH DNC BLM SMN RDM RDM PLD PLD PLD PLD DRK DRK DRK DRK DRK DRK WAR WAR WAR WAR WAR GNB GNB GNB GNB GNB PLD WAR WAR WAR WAR DNC MNK".Split(' ');
-                var heals="BW BY CA CC CE CJ CL CN CP CR CW CY DA DC DE DJ DL DN DP DR".Split(' ');
-                int start=page==3&&phase==4?38:8;
-                int end=page==3&&phase==3?37:DsrSupportClock.Last[page];
-                for(int row=start;row<=end;row++){
-                    int key=page==3&&phase==4?row+100:row;
-                    string label=Get("F"+row);
-                    string raw=Get("DY"+row);
-                    if(raw!=""&&raw!="0"){
-                        if(!double.TryParse(raw.TrimEnd('%'),NumberStyles.Float,CultureInfo.InvariantCulture,out var percent)||double.IsNaN(percent)||percent<=0||percent>100)
-                            throw new InvalidDataException("DY"+row+" 应填写 0% 到 100% 之间的比例。");
-                        var type=Get("H"+row);
-                        if(type!="物理"&&type!="魔法")throw new InvalidDataException("DY"+row+" 仅支持标明物理或魔法的行。");
-                        plan.Floors[key]=percent>1||raw.EndsWith("%")?percent/100:percent;
-                        plan.Damage[key]=type;
+                for(int page=1;page<=7;page++){
+                    if(selected[page]==null && !(page==3 && selected[4]!=null))continue;
+                    string prefix="P"+page+"_";
+                    var tab=book.Descendants(ns+"sheet").SingleOrDefault(x=>((string)x.Attribute("name")??"").StartsWith(prefix,StringComparison.Ordinal));
+                    if(tab==null)throw new InvalidDataException("找不到工作表 "+prefix);
+                    var rel=tab.Attributes().Single(x=>x.Name.LocalName=="id").Value;
+                    var target=rels.Elements().Single(x=>(string)x.Attribute("Id")==rel).Attribute("Target").Value;
+                    var cells=new Dictionary<string,string>();
+                    foreach(var c in Read(z,target.StartsWith("/")?target.Substring(1):"xl/"+target).Descendants(ns+"c")){
+                        var v=(string)c.Element(ns+"v")??"";
+                        var t=(string)c.Attribute("t");
+                        cells[(string)c.Attribute("r")]=(t=="s"?strings[int.Parse(v)]:t=="inlineStr"?Text(c):v).Trim();
                     }
-                    for(int i=0;i<cols.Length;i++){
-                        string col=cols[i],v=Get(col+row);
-                        if(v==""||v=="0"||v=="FALSE")continue;
-                        if(v!="1"&&v!="TRUE"&&v!="√"&&v!="✓")throw new InvalidDataException(col+row+" 请勾选或填 1");
-                        plan.Add((Job)Enum.Parse(typeof(Job),owners[i]),key,col=="BC"?"星云":Get(col+"6"),label);
-                    }
-                    for(int i=0;i<heals.Length;i++){
-                        var name=Get(heals[i]+row);
-                        if(name!=""&&name!="无"&&name!="0")plan.Add(new[]{Job.WHM,Job.SCH,Job.AST,Job.SGE}[i/5],key,name,label);
+                    string Get(string key)=>cells.TryGetValue(key,out var v)?v:"";
+                    DsrSupportClock.Validate(page,Get);
+                    if(page==2 && (Get("F15")!="百雷"||Get("F31")!="天踵"||Get("F52")!="万物终结"))
+                        throw new InvalidDataException("P2 行号与纯净版 v2.01 不一致，请保持机制行顺序。");
+                    var cols="J K L M N O P Q R S T U V W X Y Z AA AB AC AD AE AF AG AH AI AK AL AM AN AP AQ AR AS AT AU AW AX AY AZ BA BC BD BE BF BG BI BL BM BN BO BQ BU".Split(' ');
+                    var owners="PLD PLD WAR DRK DRK GNB GNB WHM SCH SCH SCH AST SGE SGE MNK DRG NIN SAM RPR BRD MCH DNC BLM SMN RDM RDM PLD PLD PLD PLD DRK DRK DRK DRK DRK DRK WAR WAR WAR WAR WAR GNB GNB GNB GNB GNB PLD WAR WAR WAR WAR DNC MNK".Split(' ');
+                    var heals="BW BY CA CC CE CJ CL CN CP CR CW CY DA DC DE DJ DL DN DP DR".Split(' ');
+                    for(int row=8;row<=DsrSupportClock.Last[page];row++){
+                        bool eyes=page==3 && row>=38;
+                        var plan=selected[eyes?4:page];
+                        if(plan==null)continue;
+                        int key=eyes?row+100:row;
+                        string label=Get("F"+row);
+                        string raw=Get("DY"+row);
+                        if(raw!=""&&raw!="0"){
+                            if(!double.TryParse(raw.TrimEnd('%'),NumberStyles.Float,CultureInfo.InvariantCulture,out var percent)||double.IsNaN(percent)||percent<=0||percent>100)
+                                throw new InvalidDataException("DY"+row+" 应填写 0% 到 100% 之间的比例。");
+                            var type=Get("H"+row);
+                            if(type!="物理"&&type!="魔法")throw new InvalidDataException("DY"+row+" 仅支持标明物理或魔法的行。");
+                            plan.Floors[key]=percent>1||raw.EndsWith("%")?percent/100:percent;
+                            plan.Damage[key]=type;
+                        }
+                        for(int i=0;i<cols.Length;i++){
+                            string col=cols[i],v=Get(col+row);
+                            if(v==""||v=="0"||v=="FALSE")continue;
+                            if(v!="1"&&v!="TRUE"&&v!="√"&&v!="✓")throw new InvalidDataException(col+row+" 请勾选或填 1");
+                            plan.Add((Job)Enum.Parse(typeof(Job),owners[i]),key,col=="BC"?"星云":Get(col+"6"),label);
+                        }
+                        for(int i=0;i<heals.Length;i++){
+                            var name=Get(heals[i]+row);
+                            if(name!=""&&name!="无"&&name!="0")plan.Add(new[]{Job.WHM,Job.SCH,Job.AST,Job.SGE}[i/5],key,name,label);
+                        }
                     }
                 }
             }
-            }
-            if(plan.Items.Count==0&&plan.Floors.Count==0)throw new InvalidDataException("当前阵容没有安排。请先在对应阶段页勾选技能并保存，或清空路径试用示例。");
-            return plan;
         }
         void Add(Job job,int row,string name,string label)
         {

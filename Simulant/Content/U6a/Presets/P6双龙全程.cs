@@ -84,6 +84,8 @@ namespace Simulant.Content.U6a.Presets
             SpawnHelpers(_helpers, V(Center), ready);
         }
 
+        private bool ContinueToP7 => (Session?.OptionsSnapshot as DsrRouteProgress)?.Course!=null;
+
         private void Begin()
         {
             _origin = Scheduler.ElapsedSeconds;
@@ -99,7 +101,7 @@ namespace Simulant.Content.U6a.Presets
             var tl = new SimTimeline();
             Append(tl);
             EntityManager.SupportRun?.Append(tl,8,73,_dark,this,179.95,_white);
-            if(EntityManager.SupportRun!=null)
+            if(EntityManager.SupportRun!=null && !ContinueToP7)
                 tl.At(180.2,()=>GameChat.SendEcho("［减奶］P6 评分已结束，转场三次伤害在 P7 减奶预设中检查。"),"转场说明");
             Scheduler.PlayAt(tl, _origin, _origin);
         }
@@ -205,7 +207,7 @@ namespace Simulant.Content.U6a.Presets
                 GameChat.SendEcho("［绝命怒嚎］D1、D2 四传后再向南集合。准备击破双龙。");
             }, "绝命怒嚎读条");
             tl.At(165.35, () => MoveTeam(i => Center + new Vector2(i%4-1.5f, 11+i/4), 172), "四传后南侧集合");
-            AddTransition(tl, 180);
+            AddTransition(tl, 180, ContinueToP7);
         }
 
         // 只在两龙同时在场且不读条的空档播放普攻。准备二冰火前的一组按攻略顺序插入。

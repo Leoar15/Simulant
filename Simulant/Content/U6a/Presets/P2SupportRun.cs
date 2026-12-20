@@ -20,7 +20,54 @@ namespace Simulant.Content.U6a.Presets
             4,16.87,23.282,24,32.726,33.174,32.816,33.129,36.16,36.605,37.049,36.471,37.537,37.98,38.42,44.225,48.36,54.4,57.5,59.16,60.82,
             4,17.769,17.591,19.377,21.161,22.942,
             9.312,13.54,14.964,16.389,17.813,19.241,20.668,22.095,23.521,23.923,26.863,44.933,57.193,65.593,76.85};
-        readonly P2Sheet plan;
+        volatile P2Sheet plan;
+        internal DsrSupportCourse Course;
+        internal int Phase => plan.Phase;
+        internal bool PhaseComplete {get;private set;}
+        bool started;
+        int totalOk,totalFailed;
+
+        // Called on the encounter scheduler after all peers release the chapter.
+        // Intra-phase changes (eyes -> rewind, etc.) never touch recasts.
+        internal bool EnterPhase(int phase)
+        {
+            if(Course==null || (started ? !PhaseComplete || phase!=Phase+1 : phase!=Course.Start) ||
+                phase>7 || unsettled!=0)throw new InvalidOperationException("全程减奶转场顺序异常。");
+            bool reset=started && Course.ResetCooldowns;
+            lock(gate){
+                if(reset)history.Clear();
+                else foreach(var cast in history){
+                    // Debuffs on a retired enemy and retired ground effects cannot
+                    // protect the next phase. Keep them for the AI recast check.
+                    if(Enemy(cast.Id)||Field(cast.Id)||Duration(cast.Id)==0)cast.Expired=true;
+                }
+                plan=Course.Plans[phase];
+                ok=failed=0;
+                announced=PhaseComplete=false;
+                activeLogic=null;
+                currentBoss=alternate=null;
+                origins.Clear();
+                // Keep pre-casts during the countdown on the new phase clock.
+                if(Link!=null)BeginSegment(Countdown,null);
+                started=true;
+            }
+            return reset;
+        }
+
+        string FinishScore()
+        {
+            if(PhaseComplete)throw new InvalidOperationException("本阶段已汇总。");
+            PhaseComplete=true;
+            totalOk+=ok; totalFailed+=failed;
+            string source=Judge?"":"房主";
+            return $"［{source}P{Phase} 减奶汇总］通过 {ok}，失误 {failed}。";
+        }
+
+        internal string CourseSummary()
+        {
+            string span=Course.Start==7?"P7":$"P{Course.Start}～P7";
+            return $"［全程减奶 {span}］共 {totalOk+totalFailed} 项判定，通过 {totalOk}，失误 {totalFailed}。";
+        }
         readonly int self;
         readonly SimEntityManager manager;
         readonly SimScheduler scheduler;
@@ -36,7 +83,7 @@ namespace Simulant.Content.U6a.Presets
             internal double Time;
             internal Vector2? Ground;
             internal int[] Hits;
-            internal bool Used, AlternateTarget;
+            internal bool Used, AlternateTarget, Expired;
         }
         internal P2SupportRun(P2Sheet sheet,int player,SimEntityManager entities,SimScheduler clock)
         {
@@ -52,6 +99,7 @@ namespace Simulant.Content.U6a.Presets
         }
         internal void Record(PlayerActionResult result)
         {
+            var phasePlan=plan;
             if(Link!=null&&segment==0)return;
             if(!P2Sheet.Ids.ContainsValue(Canonical(result.ActionId))||Party.Count!=8||!Party[self].IsActive||result.Source.Identity!=Party[self].Entity.Identity)return;
             var boss=currentBoss;
@@ -69,8 +117,11 @@ namespace Simulant.Content.U6a.Presets
                 var pet=PluginHost.Instance.PlayerActions.Entities.GetPlayerPet(result.Source).Actor;
                 if(pet!=null)cast.Hits=Around(pet.Pos,cast.Id,pet.Heading);
             }
-            lock(gate)history.Add(cast);
-            Announce(cast);
+            lock(gate){
+                if(phasePlan!=plan)return;
+                history.Add(cast);
+                Announce(cast);
+            }
         }
         static bool Enemy(uint id)=>id==7535||id==7549||id==7560;
         static bool Single(uint id)=>new uint[]{3594,3614,3610,3595,16556,25873,24284,24302,24291,24296,24299,24303,24305,120,135,137,140,16531,3570,7432,190,185,189,7434,7438}.Contains(id);
@@ -118,6 +169,13 @@ namespace Simulant.Content.U6a.Presets
             int i=Party.IndexOf(manager.GetPartyEnmityOrder(boss).FirstOrDefault());
             return i<0?0:i;
         }
+        double RemainingCooldown(int slot,uint id,double now,double recast)
+        {
+            lock(gate){
+                var last=history.LastOrDefault(c=>c.Slot==slot&&c.Id==id);
+                return last==null?0:Math.Max(0,Math.Max(Duration(id),recast)-(now-last.Time));
+            }
+        }
         void Auto(Entry e,SimActor boss)
         {
             var actor=Party[e.Slot];
@@ -125,9 +183,11 @@ namespace Simulant.Content.U6a.Presets
             uint id=e.Id;
             double now=scheduler.ElapsedSeconds;
             var data=GameDataService.Instance.GetSheet<Lumina.Excel.Sheets.Action>().GetRow(id);
-            lock(gate){
-                var last=history.LastOrDefault(c=>c.Slot==e.Slot&&c.Id==id);
-                if(last!=null&&now-last.Time<Math.Max(Duration(id),data.Recast100ms*.1)-.05)return;
+            double remaining=RemainingCooldown(e.Slot,id,now,data.Recast100ms*.1);
+            if(remaining>.05){
+                if(Course!=null && remaining>Duration(id))
+                    GameChat.SendEcho($"［AI 冷却］{DsrSupportPreset.Roles[e.Slot]} {e.Name} 还需 {remaining:F1} 秒，未能按表施放。");
+                return;
             }
             int target=Single(id)?Tank(boss):e.Slot;
             var origin=actor.Pos;
@@ -160,7 +220,7 @@ namespace Simulant.Content.U6a.Presets
             Cast cast;
             var duration=Duration(e.Id);
             lock(gate){
-                cast=history.LastOrDefault(c=>c.Slot==e.Slot&&c.Id==e.Id&&!c.Used&&c.Time<=now&&now-c.Time< (duration>0?duration:3+grace)+.05);
+                cast=history.LastOrDefault(c=>c.Slot==e.Slot&&c.Id==e.Id&&!c.Expired&&!c.Used&&c.Time<=now&&now-c.Time< (duration>0?duration:3+grace)+.05);
                 if(cast!=null&&duration==0)cast.Used=true;
             }
             string label=e.Event+" · "+P2减伤奶轴.Roles[e.Slot]+" "+e.Name;
@@ -202,7 +262,7 @@ namespace Simulant.Content.U6a.Presets
         {
             bool magic=plan.Damage[row]=="魔法";
             Cast[] active;
-            lock(gate)active=history.Where(c=>Rate(c.Id,magic)>0&&c.Time<=now&&now-c.Time<Duration(c.Id)).ToArray();
+            lock(gate)active=history.Where(c=>!c.Expired&&Rate(c.Id,magic)>0&&c.Time<=now&&now-c.Time<Duration(c.Id)).ToArray();
             var totals=Enumerable.Range(0,8).Select(i=>Total(active.Where(c=>Enemy(c.Id)||
                 (c.Id==188&&c.Ground.HasValue?Inside(points==null?Party[i].Pos:points[i],c.Ground.Value,15,0,false):c.Hits.Contains(i))).Select(c=>c.Id),magic)).ToArray();
             var missed=Enumerable.Range(0,8).Where(i=>totals[i]+1e-8<plan.Floors[row]).ToArray();

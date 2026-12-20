@@ -1,28 +1,30 @@
 # 仿生石 · Simulant
 
-## 绝龙诗 P1～P7 联机减伤与奶轴 · .11-online.5
+## 绝龙诗 P1～P7 全程联机减伤与奶轴 · .11-online.6
 
-[下载 Simulant.dll](https://github.com/Leoar15/Simulant/releases/download/v0.5.0.0-tea-practice.11-online.5/Simulant.dll) · [下载战黑白学练习表](https://github.com/Leoar15/Simulant/releases/download/v0.5.0.0-tea-practice.11-online.5/DSR-P1-P7-WAR-DRK-WHM-SCH.xlsx) · [全阶段联机更新说明与操作指南](绝龙诗全阶段联机减伤说明.md) · [全阶段单人练习](绝龙诗全阶段减伤说明.md)
+[下载 Simulant.dll](https://github.com/Leoar15/Simulant/releases/download/v0.5.0.0-tea-practice.11-online.6/Simulant.dll) · [下载战黑白学练习表](https://github.com/Leoar15/Simulant/releases/download/v0.5.0.0-tea-practice.11-online.6/DSR-P1-P7-WAR-DRK-WHM-SCH.xlsx) · [更新说明与全程联机指南](绝龙诗全阶段联机减伤说明.md) · [全阶段单人练习](绝龙诗全阶段减伤说明.md)
 
-**P1～P7 均可单人或 2～8 人联机练习，每次选择一个阶段。** 全员选相同阶段的「减伤与奶轴（单人 / 联机）」，分配不同位置，点「绝龙诗联机」。只有房主需要导入 Excel。真人自己放技能，空位由 AI 按表补齐，房主判定后同步结果。战黑白学全阶段表共 301 项安排，可沿用 .11-online.4 的版本。
+**2～8 人在同一间房里从任意阶段练到 P7 狂暴。** 全员更新 DLL，打开 **P1 → 绝龙诗 P1～P7 全程减伤与奶轴**，每人选不同的「本人位置」。房主选一次全阶段 Excel，设置起点和冷却模式，点「绝龙诗联机」开房。队员无需导表。真人自行放技能，AI 补齐空位。每段结束后全队自动转场，分阶段和全程都有成绩。
+
+「跨阶段技能冷却」默认保留。**第一次用附件建议选「重置」**，只在 P 数变化时刷新冷却。战黑白学表按独立阶段编排，共 301 项，可沿用 .11-online.5 的文件。只练一 P 时选对应的「减伤与奶轴（单人 / 联机）」。
 
 ## 绝龙诗联机
 
-[直接下载 Simulant.dll](https://github.com/Leoar15/Simulant/releases/download/v0.5.0.0-tea-practice.11-online.5/Simulant.dll) · [公网联机与排错指南](绝龙诗联机说明.md)
+[直接下载 Simulant.dll](https://github.com/Leoar15/Simulant/releases/download/v0.5.0.0-tea-practice.11-online.6/Simulant.dll) · [公网联机与排错指南](绝龙诗联机说明.md)
 
 **上海中转支持 2～8 人，无需安装 Tailscale。** 全员加载同一份 DLL，选择相同预设和攻略、不同职能。点击「绝龙诗联机」，保持「使用 Tailscale」未勾选。房主创建房间并私发六位码，队友填码加入。房主先点「测试走位」，通过后点「开始练习」。原有 Tailscale 模式仍可用。
 
 单练走位时可选各阶段的完整练习。P2 雷枪接圣杖，P4 龙眼接回溯，P5 一运接死刻，三项按莫古力攻略连续练习，到本阶段结束为止。连练沿用已有机制，段间有五秒准备时间。单人无需组网。多人请参阅[联机说明](绝龙诗联机说明.md)，使用同一份 DLL。旧版 .11 Release 不含联机功能。
 
-本版基于 [akitokunnn/Simulant 的 74e1c06](https://github.com/akitokunnn/Simulant/tree/74e1c0673f74f8877e0c4bacdf9e4bab0db54c58)，保留单人绝伊甸，新增以下走位练习。产品版本为 `0.5.0.0-tea-practice.11-online.5`。
+本版基于 [akitokunnn/Simulant 的 74e1c06](https://github.com/akitokunnn/Simulant/tree/74e1c0673f74f8877e0c4bacdf9e4bab0db54c58)，保留单人绝伊甸，新增以下走位练习。产品版本为 `0.5.0.0-tea-practice.11-online.6`。
 
 | 副本 | 区域 ID | 练习内容 |
 | --- | --- | --- |
 | 绝亚历山大 | 887 | P1.5 一运麻将（1256 分组）、P3 二运麻将（次元断绝阵列，09STOP） |
-| 绝龙诗 | 968 | P1 至 P6 重点机制可分阶段练习或连练。P7 从「完整阶段」单独开始 |
+| 绝龙诗 | 968 | 减伤与奶轴可分阶段或 P1～P7 连练。纯走位可选 P1～P6 重点机制连练或各阶段独立练习 |
 | M12S 本体 | 1327 | 4A1 标点，一运传统式，四运盗火改。可选全程或分段练习 |
 
-上述练习中，走位失误时会显示红叉，时间轴继续推进。绝龙诗 P1 至 P6 连练会跳过部分机制和过场。
+上述练习中，走位失误时会显示红叉，时间轴继续推进。绝龙诗连练按练习时间轴运行，省略部分机制和过场。
 
 ### 编译联机版
 

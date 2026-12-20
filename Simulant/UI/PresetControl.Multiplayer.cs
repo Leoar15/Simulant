@@ -219,7 +219,9 @@ namespace Simulant.UI
                 _test.Enabled = _start.Enabled;
                 _stop.Enabled = online && !idle && !_ending;
                 _leave.Enabled = online;
-                _note.Text = _ui._preset is DsrSupportPreset ? "房主选择 Excel、阵容和最低覆盖人数。队员无需导表，职业须与位置匹配。\r\n全员使用相同版本、阶段和场景选项，由房主开始练习。" : online
+                _note.Text = _ui._preset is 全程减伤奶轴 ?
+                    "房主选择全阶段表、起始阶段和冷却模式，队员只需选对位置及职业。\r\n转场时请保持连接，全员就绪后自动继续到 P7。关闭窗口会离房。" :
+                    _ui._preset is DsrSupportPreset ? "房主选择 Excel、阵容和最低覆盖人数。队员无需导表，职业须与位置匹配。\r\n全员使用相同版本、阶段和场景选项，由房主开始练习。" : online
                     ? "入房后由房主开始。随时可以停止本轮。更换职能、预设或攻略前请先离房。\r\n本机红叉按本机判定，房间显示房主统计。"
                     : "所有人使用同一版 DLL、相同预设和选项，职能各不相同。个人分工选随机。\r\n加入即同意由房主启动本预设。只与信任的朋友分享邀请。";
                 RefreshSummary();
@@ -378,11 +380,23 @@ namespace Simulant.UI
                     var preset = _ui._preset;
                     object snapshot;
                     var support = preset as DsrSupportPreset;
+                    var full = preset as 全程减伤奶轴;
+                    DsrSupportCourse course = null;
                     P2Sheet received = null;
                     if (support != null && !_owner)
                     {
-                        Status($"等待房主发送 P{support.PhaseNumber} 减奶安排…");
-                        received = await SupportPlan.Receive(round, support.PhaseNumber, ()=>!_closed&&round==_round&&!_ending);
+                        bool Active() => !_closed && round == _round && !_ending;
+                        if (full != null)
+                        {
+                            Status("等待房主发送全程减奶安排…");
+                            course = await SupportPlan.ReceiveCourse(round, Active);
+                            received = course.Initial;
+                        }
+                        else
+                        {
+                            Status($"等待房主发送 P{support.PhaseNumber} 减奶安排…");
+                            received = await SupportPlan.Receive(round, support.PhaseNumber, Active);
+                        }
                         if(_closed||round!=_round||_ending)return;
                         CheckEnvironment();
                         CheckSettings();
@@ -399,7 +413,13 @@ namespace Simulant.UI
                             var job=received.Jobs[round.Slot-1];
                             if(_ui._host.EntityProvider.GetMyself()?.Job!=job)
                                 throw new InvalidOperationException("房主将 "+DsrSettings.Role(round.Slot)+" 安排为 "+job+"，请调整职业或位置。");
-                            snapshot = support.CreateSnapshot(received);
+                            snapshot = course == null ? support.CreateSnapshot(received) : new DsrRouteProgress(course);
+                        }
+                        else if (full != null)
+                        {
+                            course = full.ReadCourse(_ui._host);
+                            snapshot = new DsrRouteProgress(course);
+                            SupportPlan.PublishCourse(round, course);
                         }
                         else if (support != null)
                         {
@@ -466,10 +486,10 @@ namespace Simulant.UI
                     else Status("本机练习结束，等待房主判定…");
                 }
                 else if (_round.WaitingForChapter)
-                    Status("本段完成，等待全员转场…");
+                    Status(_round.CourseStatus == null ? "本段完成，等待全员转场…" : "本段完成，等待全员同步进度…");
                 else if (_round.Go)
                     Status("第 " + _round.Number + " 轮   ·   " + (_round.Seen == _round.Mask ?
-                        (_ui._preset is DsrSupportPreset?"正在同步走位和减奶技能":"正在同步走位和朝向") : "等待队友坐标…"));
+                        (_round.CourseStatus ?? (_ui._preset is DsrSupportPreset?"正在同步走位和减奶技能":"正在同步走位和朝向")) : "等待队友坐标…"));
             }
 
             private void CancelRound(string reason)

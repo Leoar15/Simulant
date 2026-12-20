@@ -144,7 +144,7 @@ namespace Simulant.Content.U6a.Presets
         }
 
         // 转场使用公开时间轴的三个技能间隔。胜利时点是练习用的假定值。
-        private void AddTransition(SimTimeline tl, double start)
+        private void AddTransition(SimTimeline tl, double start, bool continueToP7=false)
         {
             tl.At(start, () =>
             {
@@ -158,6 +158,12 @@ namespace Simulant.Content.U6a.Presets
                 MoveTeam(i=>Center+new Vector2((i%4-1.5f)*.6f,i<4 ? -.6f : .6f), start+5);
                 GameChat.SendEcho("［转场］双龙击破，回中集合。依次准备苦闷咆哮、冲击波、异史终结。");
             }, "双龙击破");
+            if(continueToP7)
+            {
+                // The P7 intro owns all three pulses, including their support checks.
+                FinishAt(tl,start);
+                return;
+            }
             void Pulse(double time, int index, uint id, string title, string message)
             {
                 tl.At(start+time, () =>

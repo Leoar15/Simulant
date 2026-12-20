@@ -42,6 +42,7 @@ namespace Simulant.Multiplayer
             {
                 string name = opt.PropertyName;
                 if (string.IsNullOrEmpty(name) || name == "PlayerSlot") continue;
+                if(preset is 全程减伤奶轴 && (name=="StartPhase"||name=="PhaseCooldown"||name=="Scenery"))continue;
                 if(preset is DsrSupportPreset && (name=="SupportPath" || name=="Coverage" || name.StartsWith("Job",StringComparison.Ordinal)))continue;
                 if ((preset is P7Preset || preset is P7减伤奶轴) && moogle &&
                     (name == "BaitOrder" || name == "FireStrategy" || name == "TowerGroups")) continue;
@@ -76,6 +77,7 @@ namespace Simulant.Multiplayer
         private bool _confirmed;
         private volatile DsrPose _lastLocal;
         internal volatile bool WaitingForChapter;
+        internal volatile string CourseStatus;
         private readonly DsrPose[] _last = new DsrPose[9];
         internal void RecordMistake() => Interlocked.Increment(ref _mistakes);
 

@@ -13,6 +13,7 @@ namespace Simulant.Content.U6a.Presets
     internal sealed partial class P2SupportRun
     {
         internal DsrRound Link;
+        const int Countdown=255;
         // Use the origin of each actual scene, never wall-clock time on another PC.
         readonly Dictionary<int,double> origins=new Dictionary<int,double>();
         readonly Queue<byte[]> pending=new Queue<byte[]>();
@@ -45,10 +46,23 @@ namespace Simulant.Content.U6a.Presets
                 w.Write((byte)c.Slot);w.Write((byte)part);w.Write((ushort)c.Id);
                 w.Write((float)(c.Time-origin));w.Write(Bits(c.Hits));
                 // 0 normal, 1 ground, 2 second boss in P1, P4 eyes or P6. No actor identifiers.
-                w.Write((byte)(c.Ground.HasValue?1:c.AlternateTarget?2:0));
+                int target=c.Ground.HasValue?1:c.AlternateTarget?2:0;
+                // Keep the relay's fixed cast length. The upper bits distinguish
+                // identical segment numbers (e.g. row 8) in different phases.
+                w.Write((byte)(target | (Course==null?0:Phase<<2)));
                 w.Write(c.Ground?.X??0);w.Write(c.Ground?.Y??0);
                 Link.Send(Link.Owner?(byte)17:(byte)16,s.ToArray());
             }
+        }
+
+        bool AcceptPhase(int phase,byte[] packet)
+        {
+            if(Course==null)return phase==0;
+            if(phase<1||phase>7)throw new InvalidDataException("无效的减奶阶段");
+            if(phase==Phase)return true;
+            // The last peer may still be processing the chapter release.
+            if(phase==Phase+1&&PhaseComplete)pending.Enqueue(packet);
+            return false;
         }
 
         internal void Pump()
@@ -64,14 +78,17 @@ namespace Simulant.Content.U6a.Presets
             while(count-->0){
                 var packet=pending.Dequeue();
                 if(packet[0]==18){
+                    if(packet.Length!=(Course==null?7:8)||Link.Owner)throw new InvalidDataException("减奶结果无效");
+                    if(Course!=null&&!AcceptPhase(packet[7],packet))continue;
                     if(activeLogic==null){pending.Enqueue(packet);continue;}
-                    if(packet.Length!=7||Link.Owner)throw new InvalidDataException("减奶结果无效");
                     ShowResult(BitConverter.ToInt16(packet,2),packet[4],packet[5],packet[6]);
                     continue;
                 }
                 if(packet.Length!=20||packet[0]!=(Link.Owner?16:17))throw new InvalidDataException("技能事件无效");
+                if(!AcceptPhase(packet[11]>>2,packet))continue;
+                int targetType=packet[11]&3;
                 int part=packet[3];
-                if(!DsrSupportClock.IsSegment(plan.Phase,part))throw new InvalidDataException("减奶阶段无效");
+                if(!(Course!=null&&part==Countdown)&&!DsrSupportClock.IsSegment(plan.Phase,part))throw new InvalidDataException("减奶阶段无效");
                 if(!origins.TryGetValue(part,out double origin)){pending.Enqueue(packet);continue;}
                 var c=new Cast{Slot=packet[2],Id=BitConverter.ToUInt16(packet,4),
                     Time=origin+BitConverter.ToSingle(packet,6),Hits=Slots(packet[10])};
@@ -79,12 +96,12 @@ namespace Simulant.Content.U6a.Presets
                     (Link.Owner&&(packet[1]!=c.Slot+1||!Link.IsRemote(c.Slot+1))))
                     throw new InvalidDataException("技能来源无效");
                 if(c.Slot==self)continue;
-                if(packet[11]>2)throw new InvalidDataException("未知技能目标类型");
-                if(packet[11]==2){
+                if(targetType>2)throw new InvalidDataException("未知技能目标类型");
+                if(targetType==2){
                     if(!Enemy(c.Id))throw new InvalidDataException("目标与技能不匹配");
                     c.AlternateTarget=true;
                 }
-                if(packet[11]==1){
+                if(targetType==1){
                     var pos=new Vector2(BitConverter.ToSingle(packet,12),BitConverter.ToSingle(packet,16));
                     if(!Field(c.Id)||!(Vector2.Distance(pos,new Vector2(100,100))<=55))continue;
                     c.Ground=pos;
@@ -135,13 +152,14 @@ namespace Simulant.Content.U6a.Presets
                 return;
             }
             PublishResult(short.MinValue,true,Array.Empty<int>(),0);
-            GameChat.SendEcho($"［减奶汇总］通过 {ok}，失误 {failed}。");
+            GameChat.SendEcho(FinishScore());
         }
 
         void PublishResult(int index,bool pass,int[] offenders,int coverage)
         {
             if(Link==null)return;
-            byte[] data=new byte[5];
+            byte[] data=new byte[Course==null?5:6];
+            if(Course!=null)data[5]=(byte)Phase;
             BitConverter.GetBytes((short)index).CopyTo(data,0);
             data[2]=(byte)(pass?1:0);data[3]=Bits(offenders);data[4]=(byte)coverage;
             Link.Send(18,data);
@@ -149,7 +167,7 @@ namespace Simulant.Content.U6a.Presets
         void ShowResult(int index,int pass,int mask,int coverage)
         {
             if(index==short.MinValue){
-                GameChat.SendEcho($"［房主减奶汇总］通过 {ok}，失误 {failed}。");return;
+                GameChat.SendEcho(FinishScore());return;
             }
             if(index>=plan.Items.Count||(index<0&&!plan.Floors.ContainsKey(-index))||coverage>8||pass>1)
                 throw new InvalidDataException("无效的减奶判定");

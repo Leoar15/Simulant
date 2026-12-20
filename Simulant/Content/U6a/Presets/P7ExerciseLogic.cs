@@ -78,6 +78,12 @@ namespace Simulant.Content.U6a.Presets
         private void PrepareEnemies()
         {
             // 地图与最终布局分两次切换，沿用实体就绪前后的两秒间隔。
+            if(IsStage && Session.OptionsSnapshot is DsrRouteProgress route && route.Course!=null && route.Phase!=7){
+                var flags=U6a.P7.MapEffectFlags;
+                for(int i=0;i<flags.Count;i++)
+                    if(flags[i] is ushort flag && !_host.EnvironmentService.RestoreMapEffect((uint)i,flag))
+                        throw new InvalidOperationException("无法切换 P7 场地效果。");
+            }
             UpdateArena(ArenaStep.Map);
             var ready = WhenAllActorsReady(Helpers.Length + 1, () =>
                 Scheduler.ScheduleAfter(2, Begin, "龙威骑神与演出实体就绪"));
@@ -110,9 +116,11 @@ namespace Simulant.Content.U6a.Presets
                 Party[slot].Heading = Heading(Center - Party[slot].Pos);
             }
 
-            if(Session.OptionsSnapshot is P2Sheet sheet){
+            var course=(Session.OptionsSnapshot as DsrRouteProgress)?.Course;
+            var sheet=course?.Plans[7] ?? Session.OptionsSnapshot as P2Sheet;
+            if(sheet!=null){
                 var intro=new SimTimeline();
-                bool transition=sheet.Items.Any(i=>i.Row<11)||sheet.Floors.Keys.Any(i=>i<11);
+                bool transition=course!=null||sheet.Items.Any(i=>i.Row<11)||sheet.Floors.Keys.Any(i=>i<11);
                 double delay=transition?38:6;
                 if(transition)EntityManager.SupportRun.Append(intro,8,10,Boss,this);
                 GameChat.SendEcho("［P7 减奶］"+delay+" 秒后异史终结，转场按表检查。");
@@ -209,7 +217,7 @@ namespace Simulant.Content.U6a.Presets
 
         protected void Finish(SimTimeline timeline, double at)
         {
-            if(Session?.LinkedRound!=null && Session.OptionsSnapshot is P2Sheet)at+=1.2;
+            if(Session?.LinkedRound!=null && (Session.OptionsSnapshot is P2Sheet || (Session.OptionsSnapshot as DsrRouteProgress)?.Course!=null))at+=1.2;
             timeline.At(at, () =>
             {
                 var summary = PracticeCompletion($"［绝龙诗］{_preset.Name}练习完成，全队无失误。");

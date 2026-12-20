@@ -14,8 +14,8 @@ $base=$a.GetType('Simulant.Content.U6a.Presets.DsrGuidePreset',$true)
 $presets=@($a.GetTypes() | Where-Object { !$_.IsAbstract -and $base.IsAssignableFrom($_) })
 $support=$a.GetType('Simulant.Content.U6a.Presets.DsrSupportPreset',$true)
 $supportPresets=@($presets | Where-Object { $support.IsAssignableFrom($_) })
-if($supportPresets.Count -ne 7){throw 'Expected seven support presets'}
-if($presets.Count -ne 36){throw 'Expected 36 DSR presets'}
+if($supportPresets.Count -ne 8){throw 'Expected eight support presets'}
+if($presets.Count -ne 37){throw 'Expected 37 DSR presets'}
 $editor=[Activator]::CreateInstance($pc)
 function Get-TestSettings($preset){
     $cfg.GetConstructors($ins)[0].Invoke([object[]]@($preset))
@@ -38,6 +38,11 @@ try {
             foreach($slot in 1..8){
                 Set-TestOption $p PlayerSlot $slot
                 if ($support.IsAssignableFrom($t)) {
+                    if($t.Name -eq '全程减伤奶轴'){
+                        Set-TestOption $p StartPhase (1+($slot%7))
+                        Set-TestOption $p PhaseCooldown ($slot%2)
+                        Set-TestOption $p Scenery ($slot%2)
+                    }
                     Set-TestOption $p SupportPath ("test" + $slot + ".xlsx")
                     Set-TestOption $p Coverage $slot
                     Set-TestOption $p Job0 (19,21)[$slot%2]
@@ -107,8 +112,8 @@ try {
             finally { $bmp.Dispose() }
         }
     } finally {$window.Dispose()}
-    if($count -ne 488){throw "Incomplete coverage: $count"}
-    "PASS 36 presets, $($hashes.Count) strategy combinations, $count role selections, solo overrides rejected, UI initialized."
+    if($count -ne 496){throw "Incomplete coverage: $count"}
+    "PASS 37 presets, $($hashes.Count) strategy combinations, $count role selections, solo overrides rejected, UI initialized."
 } finally {$editor.Dispose()}
 
 function Read-DsrEvent($peer,$prefix){
@@ -301,11 +306,101 @@ foreach ($n in 2,8) {
             foreach($peer in $peers){$null=Read-DsrEvent $peer "END $rn "}
             if($Cloud){Start-Sleep -Milliseconds 500}
         }
+        # Two more attempts on these same sockets. Deliver one workbook before GO,
+        # then interleave actual casts with the exact chapter boundaries of the route.
+        $courseType=$a.GetType('Simulant.Content.U6a.Presets.DsrSupportCourse',$true)
+        foreach($rn in 9,10){
+            $reset=$rn -eq 10
+            $start=if($reset){4}else{1}
+            $room.GetMethod('Begin',$ins).Invoke($peers[0],$null)
+            $msg=Read-DsrEvent $peers[0] "PREPARE $rn "
+            foreach($i in 1..($n-1)){$null=Read-DsrEvent $peers[$i] $msg}
+            $ctrl=@(foreach($slot in 1..$n){$round.GetConstructors($ins)[0].Invoke([object[]]@($peers[$slot-1],$rn,$slot,$mask))})
+            $course=$courseType.GetMethod('Load',$static).Invoke($null,[object[]]@($file,$jobs,1,7,$start,$reset,1))
+            $supportPlan.GetMethod('PublishCourse',$static).Invoke($null,[object[]]@($ctrl[0],$course))
+            $sims=@()
+            foreach($i in 0..($n-1)){
+                $received=$course
+                if($i -gt 0){
+                    $task=$supportPlan.GetMethod('ReceiveCourse',$static).Invoke($null,[object[]]@($ctrl[$i],$active))
+                    $watch=[Diagnostics.Stopwatch]::StartNew()
+                    while(!$task.IsCompleted){
+                        if($watch.ElapsedMilliseconds -gt 8000){throw 'Missing course'}
+                        [Windows.Forms.Application]::DoEvents()
+                        Start-Sleep -Milliseconds 8
+                    }
+                    $received=$task.GetAwaiter().GetResult()
+                }
+                if($courseType.GetField('ResetCooldowns',$ins).GetValue($received) -ne $reset -or $courseType.GetField('Start',$ins).GetValue($received) -ne $start){throw 'Course settings changed'}
+                $initial=$courseType.GetProperty('Initial',$ins).GetValue($received)
+                $sim=$run.GetConstructors($ins)[0].Invoke([object[]]@($initial,$i,$manager,$scheduler))
+                $run.GetField('Link',$ins).SetValue($sim,$ctrl[$i])
+                $run.GetField('Course',$ins).SetValue($sim,$received)
+                $sims+=$sim
+            }
+            foreach($peer in $peers){$room.GetMethod('Ready',$ins).Invoke($peer,[object[]]@($rn))}
+            foreach($peer in $peers){$null=Read-DsrEvent $peer "GO $rn"}
+            $history=$run.GetField('history',$ins).GetValue($sims[0])
+            $total=0;$barriers=0
+            foreach($phase in $start..7){
+                foreach($sim in $sims){
+                    $reload=$run.GetMethod('EnterPhase',$ins).Invoke($sim,[object[]]@($phase))
+                    if($reload -ne ($phase -gt $start -and $reset)){throw 'Wrong cooldown transition'}
+                }
+                if($reset){$total=0}
+                if($history.Count -ne $total){throw 'Unexpected cooldown record count'}
+                $part=$segments[$phase][0]
+                foreach($sim in $sims){$run.GetMethod('BeginSegment',$ins).Invoke($sim,[object[]]@($part,$null))}
+                foreach($i in 1..($n-1)){
+                    $cast=[Activator]::CreateInstance($castType,$true)
+                    $castType.GetField('Slot',$ins).SetValue($cast,$i)
+                    $castType.GetField('Id',$ins).SetValue($cast,[uint32]7405)
+                    $castType.GetField('Hits',$ins).SetValue($cast,[int[]](0..7))
+                    $run.GetMethod('Announce',$ins).Invoke($sims[$i],[object[]]@($cast))
+                }
+                $total+=($n-1)
+                $watch=[Diagnostics.Stopwatch]::StartNew()
+                while($history.Count -lt $total){
+                    if($watch.ElapsedMilliseconds -gt 6500){throw "Missing course casts in P$phase"}
+                    $run.GetMethod('Pump',$ins).Invoke($sims[0],$null)
+                    Start-Sleep -Milliseconds 8
+                }
+                $run.GetMethod('PublishResult',$ins).Invoke($sims[0],[object[]]@(0,$true,[int[]]@(),8))
+                $run.GetMethod('PublishResult',$ins).Invoke($sims[0],[object[]]@(-32768,$true,[int[]]@(),0))
+                foreach($i in 1..($n-1)){
+                    foreach($k in 1..($n-1)){
+                        $pkt=Read-SupportPacket $ctrl[$i] 17
+                        if(($pkt[11] -shr 2) -ne $phase){throw 'Wrong cast phase'}
+                    }
+                    foreach($index in 0,-32768){
+                        $pkt=Read-SupportPacket $ctrl[$i] 18
+                        if($pkt.Length -ne 8 -or $pkt[7] -ne $phase -or [BitConverter]::ToInt16($pkt,2) -ne $index){throw 'Course verdict mismatch'}
+                    }
+                }
+                foreach($sim in $sims){$null=$run.GetMethod('FinishScore',$ins).Invoke($sim,$null)}
+                $chapters=@{1=@(2);2=@(3,4);3=@(5);4=@(6,7);5=@(8,9);6=@(12);7=@(13)}
+                foreach($chapter in $chapters[$phase]){
+                    foreach($peer in $peers){$room.GetMethod('ChapterReady',$ins).Invoke($peer,[object[]]@($rn,$chapter))}
+                    $watch=[Diagnostics.Stopwatch]::StartNew()
+                    foreach($peer in $peers){
+                        while($room.GetProperty('ReleasedChapter',$ins).GetValue($peer) -ne $chapter){
+                            if($watch.ElapsedMilliseconds -gt 6500){throw "Lost chapter $chapter"}
+                            Start-Sleep -Milliseconds 15
+                        }
+                    }
+                    if($chapter -ne 13){$barriers++}
+                }
+                if($Cloud){Start-Sleep -Milliseconds 230}
+            }
+            $room.GetMethod('Finish',$ins).Invoke($peers[0],[object[]]@($rn,$result))
+            foreach($peer in $peers){$null=Read-DsrEvent $peer "END $rn "}
+            "PASS course: $n peers, P$start-P7, reset=$reset, $barriers transitions, one plan, one round, final barrier."
+        }
         $scheduler.Dispose()
         $room.GetMethod('Begin',$ins).Invoke($peers[0],$null)
-        foreach($peer in $peers){$null=Read-DsrEvent $peer 'PREPARE 9 '}
+        foreach($peer in $peers){$null=Read-DsrEvent $peer 'PREPARE 11 '}
         $peers[-1].Dispose()
-        foreach($i in 0..($n-2)){$null=Read-DsrEvent $peers[$i] 'END 9 '}
+        foreach($i in 0..($n-2)){$null=Read-DsrEvent $peers[$i] 'END 11 '}
         "PASS actual DLL: $n peers, poses, chapter barrier, host finish, restart, disconnect."
     } finally {foreach($peer in $peers){$peer.Dispose()}}
 }
