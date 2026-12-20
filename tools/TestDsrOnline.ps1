@@ -1,6 +1,6 @@
 #requires -Version 5.1
 # Run under x64 Windows PowerShell -STA with the build output and its ACT references.
-[CmdletBinding()]param([Parameter(Mandatory=$true)][string]$AssemblyPath, [string]$Preview)
+[CmdletBinding()]param([Parameter(Mandatory=$true)][string]$AssemblyPath, [string]$Preview, [switch]$Cloud, [int]$TunnelPort)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Windows.Forms
 $a=[Reflection.Assembly]::LoadFrom((Resolve-Path -LiteralPath $AssemblyPath).Path)
@@ -117,7 +117,18 @@ foreach ($n in 2,8) {
         $port=0
         foreach($slot in 1..$n) {
             $f=if ($slot -eq 1) {'Host'}else{'Join'}
-            $peer=$room.GetMethod($f,$static).Invoke($null,[object[]]@($addr,$port,$secret,$slot,$key))
+            if($TunnelPort){
+                $args2=[object[]]@(($slot -eq 1),0,$slot,$key,[Net.IPEndPoint]::new($addr,$TunnelPort))
+                if($slot -ne 1){$args2[1]=[int]$secret}
+                $peer=($room.GetConstructors($ins)|Where-Object {$_.GetParameters().Length -eq 5}).Invoke($args2)
+                $secret=$room.GetProperty('RoomCode',$ins).GetValue($peer)
+            }elseif($Cloud){
+                $peer=$room.GetMethod('Cloud',$static).Invoke($null,[object[]]@(($slot -eq 1),$secret,$slot,$key))
+                $secret=$room.GetProperty('RoomCode',$ins).GetValue($peer)
+                if($secret -notmatch '^[1-9][0-9]{5}$'){throw 'Invalid code'}
+            }else{
+                $peer=$room.GetMethod($f,$static).Invoke($null,[object[]]@($addr,$port,$secret,$slot,$key))
+            }
             $port=$room.GetProperty('Port',$ins).GetValue($peer)
             $peers+=$peer
         }
@@ -133,7 +144,7 @@ foreach ($n in 2,8) {
             $null=Read-DsrEvent $peers[$slot-1] "GO 1"
             $round.GetField('Go',$ins).SetValue($controllers[$slot-1],$true)
         }
-        foreach($tick in 1..40) {
+        foreach($tick in 1..65) {
             foreach($ctl in $controllers) { $round.GetMethod('Probe',$ins).Invoke($ctl,$null) }
             Start-Sleep -Milliseconds 32
         }
@@ -145,8 +156,23 @@ foreach ($n in 2,8) {
         $msg=Read-DsrEvent $peers[0] "PREPARE 2 "
         if($msg.Split(' ')[2] -eq 0){throw 'Real practice selected a probe seed'}
         foreach($i in 1..($n-1)){ $null=Read-DsrEvent $peers[$i] $msg }
-        $room.GetMethod('Abort',$ins).Invoke($peers[0],[object[]]@(2))
+        foreach($peer in $peers){$room.GetMethod('Ready',$ins).Invoke($peer,[object[]]@(2))}
+        foreach($peer in $peers){$null=Read-DsrEvent $peer 'GO 2'}
+        foreach($peer in $peers){$room.GetMethod('ChapterReady',$ins).Invoke($peer,[object[]]@(2,3))}
+        $watch=[Diagnostics.Stopwatch]::StartNew()
+        foreach($peer in $peers){
+            while($room.GetProperty('ReleasedChapter',$ins).GetValue($peer) -ne 3){
+                if($watch.ElapsedMilliseconds -gt 6000){throw 'Chapter did not advance'}
+                Start-Sleep -Milliseconds 20
+            }
+        }
+        $result=-join ([char[]]@(0x623f,0x4e3b,0x5224,0x5b9a))
+        $room.GetMethod('Finish',$ins).Invoke($peers[0],[object[]]@(2,$result))
         foreach($peer in $peers){$null=Read-DsrEvent $peer 'END 2 '}
-        "PASS actual DLL: $n peers received one another's synthetic poses, then entered and cancelled normal preparation."
+        $room.GetMethod('Begin',$ins).Invoke($peers[0],$null)
+        foreach($peer in $peers){$null=Read-DsrEvent $peer 'PREPARE 3 '}
+        $peers[-1].Dispose()
+        foreach($i in 0..($n-2)){$null=Read-DsrEvent $peers[$i] 'END 3 '}
+        "PASS actual DLL: $n peers, poses, chapter barrier, host finish, restart, disconnect."
     } finally {foreach($peer in $peers){$peer.Dispose()}}
 }

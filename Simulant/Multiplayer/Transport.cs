@@ -5,6 +5,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Net.Security;
+using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -42,6 +44,10 @@ namespace Simulant.Multiplayer
         private readonly DsrPose[] positions = new DsrPose[9];
         private readonly int local;
         private readonly bool owner;
+        private readonly bool cloud;
+        internal string RoomCode { get; private set; }
+        private const string RelayAddress = "8.133.163.214";
+        private const string Certificate = "6900FDDB073148BA629B731080EC48FB86C3987401BAD903590D85EF31C56ED8";
         private readonly byte[] secret, settings;
         private readonly TcpListener listener;
         private readonly Timer deadline;
@@ -160,6 +166,61 @@ namespace Simulant.Multiplayer
                 Dispose();
                 throw;
             }
+        }
+
+        internal static DsrTransport Cloud(bool host, string code, int slot, string config)
+        {
+            int number = 0;
+            if (!host)
+                Check(code != null && code.Length == 6 && int.TryParse(code, out number) && number >= 100000,
+                    "请输入房主提供的六位数字。");
+            return new DsrTransport(host, number, slot, config, new IPEndPoint(IPAddress.Parse(RelayAddress), 443));
+        }
+
+        private DsrTransport(bool host, int number, int slot, string config, IPEndPoint endpoint)
+        {
+            Check(slot >= 1 && slot <= 8 && !string.IsNullOrEmpty(config));
+            cloud = true;
+            owner = host;
+            local = slot;
+            Port = endpoint.Port;
+            try
+            {
+                var client = new TcpClient(AddressFamily.InterNetwork);
+                uplink = new Wire(client);
+                sockets.Add(uplink);
+                var pending = client.BeginConnect(endpoint.Address, Port, null, null);
+                using (var wait = pending.AsyncWaitHandle)
+                {
+                    Check(wait.WaitOne(12000), "连接上海中转超时，请重试或切换 Tailscale。");
+                    client.EndConnect(pending);
+                }
+                uplink.Secure();
+                using (var sha = SHA256.Create()) settings = sha.ComputeHash(Encoding.UTF8.GetBytes(config));
+                byte[] hello = new byte[41];
+                Encoding.ASCII.GetBytes("SMR1").CopyTo(hello, 0);
+                hello[4] = (byte)slot;
+                BitConverter.GetBytes(number).CopyTo(hello, 5);
+                settings.CopyTo(hello, 9);
+                uplink.Write(hello);
+                using (var response = uplink.Read())
+                {
+                    int kind = response.ReadByte(), value = response.ReadInt32();
+                    Consumed(response);
+                    if (kind == 2)
+                    {
+                        var reasons = new[] { "连接失败", "服务器已满，请稍后再试。", "房间码无效或已过期。",
+                            "正在练习，请等本轮结束。", "请检查 DLL 版本、预设和攻略是否相同。", "职能已被占用。" };
+                        throw new InvalidDataException(reasons[value >= 1 && value <= 5 ? value : 0]);
+                    }
+                    Check(kind == 1 && value >= 100000 && value <= 999999 && (host || number == value));
+                    RoomCode = value.ToString("D6");
+                }
+                using (var roster = uplink.Read()) HostMessage(roster);
+                Check(mask != 0);
+                Worker(ReceiveFromHost);
+            }
+            catch { Dispose(); throw; }
         }
 
         private void Accept()
@@ -303,6 +364,10 @@ namespace Simulant.Multiplayer
                 Check(!closed && value > 0);
                 switch (kind)
                 {
+                    case (Op)14:
+                        Check(cloud);
+                        Notify("INFO 请至少邀请一名队友。");
+                        break;
                     case Op.Roster:
                         UpdateRoster(value);
                         break;
@@ -348,6 +413,7 @@ namespace Simulant.Multiplayer
             lock (gate)
             {
                 if (!owner || closed || current != 0) return;
+                if (cloud) { uplink.Enqueue(new byte[] { 13, (byte)(testOnly ? 1 : 0) }); return; }
                 if (guests.Count == 0) { Notify("INFO 请至少邀请一名队友。"); return; }
                 // Seed zero reserves a connectivity test that never invokes the game.
                 int seed = testOnly ? 0 : (BitConverter.ToInt32(RandomBytes(4), 0) & 0x3fffffff) + 1;
@@ -388,7 +454,7 @@ namespace Simulant.Multiplayer
             lock (gate)
             {
                 if (closed || current == 0 || current != round || playing) return;
-                if (owner) MarkReady(local);
+                if (owner && !cloud) MarkReady(local);
                 else uplink.Enqueue(Packet(Op.Ready, w => w.Write(round)));
             }
         }
@@ -413,7 +479,7 @@ namespace Simulant.Multiplayer
             lock (gate)
             {
                 if (closed || current != round || !playing || !probe) return;
-                if (owner) MarkProbe(local);
+                if (owner && !cloud) MarkProbe(local);
                 else uplink.Enqueue(Packet(Op.ProbeAck, w => w.Write(round)));
             }
         }
@@ -425,7 +491,7 @@ namespace Simulant.Multiplayer
             lock (gate)
             {
                 if (closed || current != round || !playing || probe) return;
-                if (owner) Arrive(local, chapter);
+                if (owner && !cloud) Arrive(local, chapter);
                 else uplink.Enqueue(Packet(Op.Chapter, w => { w.Write(round); w.Write(chapter); }));
             }
         }
@@ -457,7 +523,7 @@ namespace Simulant.Multiplayer
             lock (gate)
             {
                 if (closed || current == 0 || current != round) return;
-                if (owner) End("房主取消了练习。");
+                if (owner && !cloud) End("房主取消了练习。");
                 else uplink.Enqueue(Packet(Op.Cancel, w => w.Write(round)));
             }
         }
@@ -466,7 +532,9 @@ namespace Simulant.Multiplayer
         {
             lock (gate)
             {
-                if (!closed && owner && playing && current == round) End(result);
+                if (closed || !owner || !playing || current != round) return;
+                if (cloud) uplink.Enqueue(Packet(Op.End, w => { w.Write(round); w.Write(result); }));
+                else End(result);
             }
         }
 
@@ -503,7 +571,7 @@ namespace Simulant.Multiplayer
                 if (now - lastPoseAt < Stopwatch.Frequency / 60) return;
                 lastPoseAt = now;
                 var packet = Position(round, local, x, y, z, heading);
-                if (owner) Broadcast(packet);
+                if (owner && !cloud) Broadcast(packet);
                 else uplink.Enqueue(packet);
             }
         }
@@ -517,7 +585,7 @@ namespace Simulant.Multiplayer
                 (sender == 0 || slot == sender) && Valid(x, y, z, h));
             if (round != current || !playing) return;
             Volatile.Write(ref positions[slot], new DsrPose(round, x, y, z, h));
-            if (owner) Broadcast(Position(round, slot, x, y, z, h), sender);
+            if (owner && !cloud) Broadcast(Position(round, slot, x, y, z, h), sender);
         }
 
         private void Fail(string message)
@@ -557,7 +625,23 @@ namespace Simulant.Multiplayer
         {
             private readonly TcpClient socket;
             private readonly BlockingCollection<byte[]> output = new BlockingCollection<byte[]>(256);
-            private NetworkStream stream;
+            private Stream stream;
+            private bool secure;
+
+            internal void Secure()
+            {
+                socket.NoDelay = true;
+                socket.SendTimeout = socket.ReceiveTimeout = 10000;
+                var tls = new SslStream(socket.GetStream(), false, (sender, cert, chain, errors) =>
+                {
+                    if (cert == null) return false;
+                    using (var hash = SHA256.Create())
+                        return BitConverter.ToString(hash.ComputeHash(cert.GetRawCertData())).Replace("-", "") == Certificate;
+                });
+                tls.AuthenticateAsClient(RelayAddress, null, SslProtocols.Tls12, false);
+                stream = tls;
+                secure = true;
+            }
             private byte[] signing, verifying;
             private long outgoing, incoming;
             private int stopped;
@@ -604,6 +688,14 @@ namespace Simulant.Multiplayer
 
             internal void Write(byte[] data)
             {
+                if (secure)
+                {
+                    var record = new byte[data.Length + 2];
+                    BitConverter.GetBytes((ushort)data.Length).CopyTo(record, 0);
+                    data.CopyTo(record, 2);
+                    stream.Write(record, 0, record.Length);
+                    return;
+                }
                 byte[] frame = new byte[10 + data.Length + 32];
                 Buffer.BlockCopy(BitConverter.GetBytes((ushort)data.Length), 0, frame, 0, 2);
                 Buffer.BlockCopy(BitConverter.GetBytes(++outgoing), 0, frame, 2, 8);
@@ -617,6 +709,7 @@ namespace Simulant.Multiplayer
             {
                 int size = BitConverter.ToUInt16(Receive(2), 0);
                 Check(size > 0 && size <= 1024);
+                if (secure) return new BinaryReader(new MemoryStream(Receive(size), false), new UTF8Encoding(false, true));
                 byte[] content = Receive(8 + size);
                 byte[] tag = Receive(32);
                 using (var hmac = new HMACSHA256(verifying))

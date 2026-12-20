@@ -1,10 +1,14 @@
 # 仿生石 · Simulant
 
-## 绝龙诗联机试用版 .11-online.2
+## 绝龙诗联机试用版 .11-online.3
+
+[直接下载 Simulant.dll](https://github.com/Leoar15/Simulant/releases/download/v0.5.0.0-tea-practice.11-online.3/Simulant.dll) · [公网联机与排错指南](绝龙诗联机说明.md)
+
+**上海中转支持 2～8 人，无需安装 Tailscale。** 全员加载同一份 DLL，选择相同预设和攻略、不同职能。点击「绝龙诗联机」，保持「使用 Tailscale」未勾选。房主创建房间并私发六位码，队友填码加入。房主先点「测试走位」，通过后点「开始练习」。原有 Tailscale 模式仍可用。
 
 P1 至 P7 均可从各自列表选择「完整阶段」。P2 雷枪接圣杖，P4 龙眼接回溯，P5 一运接死刻，三项按莫古力攻略连续练习，到本阶段结束为止。连练沿用已有机制，段间有五秒准备时间。单人无需组网。多人请参阅[联机说明](绝龙诗联机说明.md)，使用同一份 DLL。旧版 .11 Release 不含联机功能。
 
-本版基于 [akitokunnn/Simulant 的 74e1c06](https://github.com/akitokunnn/Simulant/tree/74e1c0673f74f8877e0c4bacdf9e4bab0db54c58)，保留单人绝伊甸，新增以下走位练习。产品版本为 `0.5.0.0-tea-practice.11-online.2`。
+本版基于 [akitokunnn/Simulant 的 74e1c06](https://github.com/akitokunnn/Simulant/tree/74e1c0673f74f8877e0c4bacdf9e4bab0db54c58)，保留单人绝伊甸，新增以下走位练习。产品版本为 `0.5.0.0-tea-practice.11-online.3`。
 
 | 副本 | 区域 ID | 练习内容 |
 | --- | --- | --- |
@@ -16,7 +20,7 @@ P1 至 P7 均可从各自列表选择「完整阶段」。P2 雷枪接圣杖，P
 
 ### 编译联机版
 
-本仓库此次只发布源码。下文链接的上游发布包不含这些新增练习。在 Windows 上安装 Git、.NET SDK 和 .NET Framework 4.8 开发包后，运行以下命令。
+玩家可直接下载本仓库 Release 的 DLL。下文链接的上游发布包不含这些新增练习。在 Windows 上安装 Git、.NET SDK 和 .NET Framework 4.8 开发包后，运行以下命令。
 
 ```powershell
 git clone --recurse-submodules https://github.com/Leoar15/Simulant.git

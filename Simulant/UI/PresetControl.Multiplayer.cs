@@ -66,6 +66,9 @@ namespace Simulant.UI
             private readonly ButtonEx _stop = Button("停止本轮");
             private readonly ButtonEx _leave = Button("离开房间", ButtonTone.Danger);
             private readonly ButtonEx _refresh = Button("刷新地址");
+            private readonly CheckBox _tail = new CheckBox { Text = "使用 Tailscale", Dock = DockStyle.Fill,
+                ForeColor = WorkbenchTheme.Text, AutoSize = false };
+            private readonly Label _inviteLabel = Line(WorkbenchTheme.Muted, "房间码");
             private DsrTransport _wire;
             private DsrSettings _settings;
             private DsrRound _round;
@@ -81,7 +84,7 @@ namespace Simulant.UI
             internal DsrWindow(PresetControl ui)
             {
                 _ui = ui;
-                Text = "绝龙诗联机   ·   Tailscale  /  试用版";
+                Text = "绝龙诗联机   ·   上海中转 / Tailscale";
                 StartPosition = FormStartPosition.CenterScreen;
                 AutoScaleMode = AutoScaleMode.Dpi;
                 AutoScaleDimensions = new SizeF(96, 96);
@@ -96,11 +99,11 @@ namespace Simulant.UI
                     body.RowStyles.Add(new RowStyle(SizeType.Percent, rows[i]));
                 var title = Line(WorkbenchTheme.Text, "绝龙诗  /  联机练习");
                 title.Font = WorkbenchTheme.PresetTitleFont;
-                body.Controls.Add(title, 0, 0);
+                body.Controls.Add(Row(32, title, _tail), 0, 0);
                 body.Controls.Add(_summary, 0, 1);
                 body.Controls.Add(Row(25, _address, _refresh), 0, 2);
                 _invitation.AccessibleName = "房间邀请";
-                var invite = Row(80, Line(WorkbenchTheme.Muted, "房间邀请"), _invitation);
+                var invite = Row(80, _inviteLabel, _invitation);
                 body.Controls.Add(Row(25, invite, _copy), 0, 3);
                 body.Controls.Add(Row(50, _host, _join), 0, 4);
                 body.Controls.Add(Line(WorkbenchTheme.Muted, "小队成员    ·    空位由模拟队友补齐"), 0, 5);
@@ -122,6 +125,7 @@ namespace Simulant.UI
                 Controls.Add(body);
 
                 _refresh.Click += (s, e) => RefreshAddress();
+                _tail.CheckedChanged += (s, e) => { _invitation.Clear(); RefreshAddress(); };
                 _host.Click += async (s, e) => await Connect(true);
                 _join.Click += async (s, e) => await Connect(false);
                 _copy.Click += (s, e) =>
@@ -183,6 +187,17 @@ namespace Simulant.UI
 
             private void RefreshAddress()
             {
+                _refresh.Visible = _tail.Checked;
+                _copy.Text = _tail.Checked ? "复制邀请" : "复制房间码";
+                _inviteLabel.Text = _tail.Checked ? "房间邀请" : "房间码";
+                _invitation.MaxLength = _tail.Checked ? 60 : 6;
+                if (!_tail.Checked)
+                {
+                    _address.Text = "上海中转   ·   加密连接   /   2 至 8 人";
+                    Status("房主创建房间后，队友输入六位数字加入。");
+                    Draw();
+                    return;
+                }
                 try { _local = FindAddress(); }
                 catch (NetworkInformationException) { _local = null; }
                 _address.Text = _local == null ? "未检测到已连接的 Tailscale" : "本机 Tailscale    " + _local;
@@ -194,7 +209,8 @@ namespace Simulant.UI
             {
                 bool online = _wire != null;
                 bool idle = _round == null;
-                _host.Enabled = _join.Enabled = !ActiveRoom && _local != null;
+                _tail.Enabled = !ActiveRoom;
+                _host.Enabled = _join.Enabled = !ActiveRoom && (!_tail.Checked || _local != null);
                 _refresh.Enabled = !ActiveRoom;
                 _copy.Enabled = online && _owner;
                 _invitation.ReadOnly = ActiveRoom;
@@ -245,12 +261,15 @@ namespace Simulant.UI
                 {
                     CheckEnvironment();
                     _settings = new DsrSettings(_ui._preset);
-                    _local = FindAddress() ?? throw new InvalidOperationException("请先连接 Tailscale。");
+                    bool cloud = !_tail.Checked;
+                    if (!cloud) _local = FindAddress() ?? throw new InvalidOperationException("请先连接 Tailscale。");
                     _world = _ui._host.WorldGeneration;
                     _connection = GameInterop.Connection;
                     IPAddress address = _local;
                     string code;
-                    if (host)
+                    if (cloud)
+                        code = _invitation.Text.Trim();
+                    else if (host)
                         code = DsrTransport.NewCode();
                     else
                     {
@@ -266,14 +285,16 @@ namespace Simulant.UI
                     _ui.UpdateButtons();
                     Draw();
                     Status("正在连接房间…");
-                    var result = await Task.Run(() => host
+                    var result = await Task.Run(() => cloud
+                        ? DsrTransport.Cloud(host, code, _settings.Slot, _settings.Config)
+                        : host
                         ? DsrTransport.Host(address, Port, code, _settings.Slot, _settings.Config)
                         : DsrTransport.JoinFrom(_local, address, Port, code, _settings.Slot, _settings.Config));
                     if (_closed) { result.Dispose(); return; }
                     _wire = result;
                     CheckEnvironment();
                     CheckSettings();
-                    _invitation.Text = address + "#" + code;
+                    _invitation.Text = cloud ? result.RoomCode : address + "#" + code;
                     Status(host ? "房间已创建，复制邀请并私发给队友。" : "已加入房间，等待房主开始练习。");
                     _poll.Start();
                 }
