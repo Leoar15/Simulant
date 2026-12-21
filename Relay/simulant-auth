@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+if [ "$(id -u)" != 0 ]; then echo 'Use sudo simulant-auth' >&2; exit 1; fi
+pid=$(/usr/bin/systemctl show -p MainPID --value simulant-relay)
+test "$pid" -gt 1
+uid=$(/usr/bin/id -u simulant-relay)
+gid=$(/usr/bin/id -g simulant-relay)
+cd /
+exec /usr/bin/nsenter --target "$pid" --mount -- /usr/bin/setpriv --reuid="$uid" --regid="$gid" --clear-groups /usr/bin/python3 -IB /opt/simulant-relay/hostauth.py "$@"

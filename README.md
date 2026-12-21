@@ -1,8 +1,10 @@
 # 仿生石 · Simulant
 
-## 绝龙诗 P1～P7 全程联机减伤与奶轴 · .11-online.6
+## 绝龙诗联机 · .11-online.7 房主首次激活
 
-[下载 Simulant.dll](https://github.com/Leoar15/Simulant/releases/download/v0.5.0.0-tea-practice.11-online.6/Simulant.dll) · [下载战黑白学练习表](https://github.com/Leoar15/Simulant/releases/download/v0.5.0.0-tea-practice.11-online.6/DSR-P1-P7-WAR-DRK-WHM-SCH.xlsx) · [更新说明与全程联机指南](绝龙诗全阶段联机减伤说明.md) · [全阶段单人练习](绝龙诗全阶段减伤说明.md)
+**公网联机全员须向管理员私下领取 Simulant.Relay.txt，放在 DLL 旁后重启 ACT。** 只有房主首次建房需要 32 位激活码，队员仍用六位房间码加入。[更新说明与首次激活指南](房主首次激活说明.md) · [自建中转授权管理](Relay/房主授权管理.md)
+
+[下载 Simulant.dll](https://github.com/Leoar15/Simulant/releases/download/v0.5.0.0-tea-practice.11-online.7/Simulant.dll) · [下载战黑白学练习表](https://github.com/Leoar15/Simulant/releases/download/v0.5.0.0-tea-practice.11-online.7/DSR-P1-P7-WAR-DRK-WHM-SCH.xlsx) · [更新说明与全程联机指南](绝龙诗全阶段联机减伤说明.md) · [全阶段单人练习](绝龙诗全阶段减伤说明.md)
 
 **2～8 人在同一间房里从任意阶段练到 P7 狂暴。** 全员更新 DLL，打开 **P1 → 绝龙诗 P1～P7 全程减伤与奶轴**，每人选不同的「本人位置」。房主选一次全阶段 Excel，设置起点和冷却模式，点「绝龙诗联机」开房。队员无需导表。真人自行放技能，AI 补齐空位。每段结束后全队自动转场，分阶段和全程都有成绩。
 
@@ -10,13 +12,13 @@
 
 ## 绝龙诗联机
 
-[直接下载 Simulant.dll](https://github.com/Leoar15/Simulant/releases/download/v0.5.0.0-tea-practice.11-online.6/Simulant.dll) · [公网联机与排错指南](绝龙诗联机说明.md)
+[直接下载 Simulant.dll](https://github.com/Leoar15/Simulant/releases/download/v0.5.0.0-tea-practice.11-online.7/Simulant.dll) · [公网联机与排错指南](绝龙诗联机说明.md)
 
 **上海中转支持 2～8 人，无需安装 Tailscale。** 全员加载同一份 DLL，选择相同预设和攻略、不同职能。点击「绝龙诗联机」，保持「使用 Tailscale」未勾选。房主创建房间并私发六位码，队友填码加入。房主先点「测试走位」，通过后点「开始练习」。原有 Tailscale 模式仍可用。
 
 单练走位时可选各阶段的完整练习。P2 雷枪接圣杖，P4 龙眼接回溯，P5 一运接死刻，三项按莫古力攻略连续练习，到本阶段结束为止。连练沿用已有机制，段间有五秒准备时间。单人无需组网。多人请参阅[联机说明](绝龙诗联机说明.md)，使用同一份 DLL。旧版 .11 Release 不含联机功能。
 
-本版基于 [akitokunnn/Simulant 的 74e1c06](https://github.com/akitokunnn/Simulant/tree/74e1c0673f74f8877e0c4bacdf9e4bab0db54c58)，保留单人绝伊甸，新增以下走位练习。产品版本为 `0.5.0.0-tea-practice.11-online.6`。
+本版基于 [akitokunnn/Simulant 的 74e1c06](https://github.com/akitokunnn/Simulant/tree/74e1c0673f74f8877e0c4bacdf9e4bab0db54c58)，保留单人绝伊甸，新增以下走位练习。产品版本为 `0.5.0.0-tea-practice.11-online.7`。
 
 | 副本 | 区域 ID | 练习内容 |
 | --- | --- | --- |
@@ -28,7 +30,7 @@
 
 ### 编译联机版
 
-玩家可直接下载本仓库 Release 的 DLL。自行编译默认仅启用单人和 Tailscale，六位房间码需要[配置自己的中转服务器](构建说明.md)。下文链接的上游发布包不含这些新增练习。在 Windows 上安装 Git、.NET SDK 和 .NET Framework 4.8 开发包后，运行以下命令。
+玩家可直接下载本仓库 Release 的 DLL。自行编译默认不包含公网中转地址，启用六位房间码可使用私发配置或[配置自己的中转服务器](构建说明.md)。下文链接的上游发布包不含这些新增练习。在 Windows 上安装 Git、.NET SDK 和 .NET Framework 4.8 开发包后，运行以下命令。
 
 ```powershell
 git clone --recurse-submodules https://github.com/Leoar15/Simulant.git

@@ -5,6 +5,9 @@ Wants=network-online.target
 
 [Service]
 DynamicUser=yes
+StateDirectory=simulant-relay
+StateDirectoryMode=0700
+UMask=0077
 LoadCredential=key.pem:/etc/simulant-relay/key.pem
 LoadCredential=server.pem:/etc/simulant-relay/server.pem
 ExecStart=/usr/bin/python3 -IB /opt/simulant-relay/relay.py

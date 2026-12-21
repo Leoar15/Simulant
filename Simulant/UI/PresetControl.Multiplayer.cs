@@ -194,8 +194,9 @@ namespace Simulant.UI
                 _invitation.MaxLength = _tail.Checked ? 60 : 6;
                 if (!_tail.Checked)
                 {
-                    _address.Text = DsrTransport.HasRelay ? "公网中转   ·   加密连接   /   2 至 8 人" : "此 DLL 未配置公网中转";
-                    Status(DsrTransport.HasRelay ? "房主创建房间后，队友输入六位数字加入。" : "请勾选「使用 Tailscale」，或编译时配置自己的中转。");
+                    bool configured = DsrTransport.LoadRelay(_ui._host?.PluginFilePath);
+                    _address.Text = configured ? "公网中转   ·   加密连接   /   2 至 8 人" : "缺少或无法读取中转配置";
+                    Status(configured ? "房主创建房间后，队友输入六位数字加入。" : "将私发的 Simulant.Relay.txt 放到 DLL 旁，重启 ACT。");
                     Draw();
                     return;
                 }
@@ -257,6 +258,43 @@ namespace Simulant.UI
                     throw new InvalidOperationException("请先停止当前模拟，等待清理结束。");
             }
 
+            private async Task<DsrTransport> ConnectCloud(bool host, string code)
+            {
+                string activation = null;
+                while (!_closed)
+                {
+                    try
+                    {
+                        return await Task.Run(() => DsrTransport.CloudWithGrant(host, code,
+                            _settings.Slot, _settings.Config, activation));
+                    }
+                    catch (DsrTransport.ActivationRequired) when (host && !_closed)
+                    {
+                        using (var dialog = new Form { Text = "首次建房 · 房主授权", ClientSize = new Size(440, 152),
+                            FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent,
+                            MaximizeBox = false, MinimizeBox = false, ShowInTaskbar = false })
+                        {
+                            var prompt = new Label { Left=14, Top=12, Width=412, Height=44,
+                                Text = (activation == null ? "此设备未授权或授权已失效。" : "激活码无效、已使用或已过期。") +
+                                    "\r\n请粘贴管理员提供的 32 位激活码。队员无需激活。" };
+                            var input = new TextBox { Left=14, Top=61, Width=412, UseSystemPasswordChar=true };
+                            var ok = new Button { Text="激活并建房", Left=202, Top=103, Width=124, Height=33,
+                                DialogResult=DialogResult.OK, Enabled=false };
+                            var cancel = new Button { Text="取消", Left=334, Top=103, Width=92, Height=33,
+                                DialogResult=DialogResult.Cancel };
+                            input.TextChanged += (s,e) => ok.Enabled = System.Text.RegularExpressions.Regex.IsMatch(
+                                input.Text.Trim(), "^[0-9a-fA-F]{32}$");
+                            dialog.Controls.AddRange(new Control[]{prompt,input,ok,cancel});
+                            dialog.AcceptButton=ok;
+                            dialog.CancelButton=cancel;
+                            if (dialog.ShowDialog(this)!=DialogResult.OK) throw new OperationCanceledException("已取消建房。");
+                            activation=input.Text.Trim();
+                        }
+                    }
+                }
+                throw new OperationCanceledException("窗口已关闭。");
+            }
+
             private async Task Connect(bool host)
             {
                 if (ActiveRoom || _closed) return;
@@ -288,9 +326,7 @@ namespace Simulant.UI
                     _ui.UpdateButtons();
                     Draw();
                     Status("正在连接房间…");
-                    var result = await Task.Run(() => cloud
-                        ? DsrTransport.Cloud(host, code, _settings.Slot, _settings.Config)
-                        : host
+                    var result = cloud ? await ConnectCloud(host, code) : await Task.Run(() => host
                         ? DsrTransport.Host(address, Port, code, _settings.Slot, _settings.Config)
                         : DsrTransport.JoinFrom(_local, address, Port, code, _settings.Slot, _settings.Config));
                     if (_closed) { result.Dispose(); return; }

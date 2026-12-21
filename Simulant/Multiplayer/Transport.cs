@@ -54,9 +54,39 @@ namespace Simulant.Multiplayer
             return null;
         }
 
-        private static readonly string RelayAddress = BuildSetting("Simulant.RelayAddress");
-        private static readonly string Certificate = BuildSetting("Simulant.RelaySha256")?.ToUpperInvariant();
-        internal static bool HasRelay => !string.IsNullOrEmpty(RelayAddress) && Certificate?.Length == 64;
+        private static string RelayAddress = BuildSetting("Simulant.RelayAddress");
+        private static string Certificate = BuildSetting("Simulant.RelaySha256")?.ToUpperInvariant();
+        private static readonly object RelayLock = new object();
+        internal static bool HasRelay => LoadRelay(null);
+
+        // Resolve once per ACT session so a file change cannot switch a live TLS connection.
+        internal static bool LoadRelay(string pluginFile)
+        {
+            lock (RelayLock)
+            {
+                if (!string.IsNullOrEmpty(RelayAddress)) return Certificate?.Length == 64;
+                try
+                {
+                    var path = string.IsNullOrEmpty(pluginFile) ? typeof(DsrTransport).Assembly.Location : pluginFile;
+                    if (string.IsNullOrEmpty(path) || !Path.IsPathRooted(path)) return false;
+                    var file = new FileInfo(Path.Combine(Path.GetDirectoryName(path), "Simulant.Relay.txt"));
+                    if (!file.Exists || file.Length > 512) return false;
+                    var lines = File.ReadAllLines(file.FullName, Encoding.UTF8);
+                    if (lines.Length != 2 || !IPAddress.TryParse(lines[0], out var address) ||
+                        address.AddressFamily != AddressFamily.InterNetwork || address.ToString() != lines[0] ||
+                        lines[1].Length != 64 || !Array.TrueForAll(lines[1].ToCharArray(), Uri.IsHexDigit))
+                        return false;
+                    Certificate = lines[1].ToUpperInvariant();
+                    RelayAddress = lines[0];
+                    return true;
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
+                    ex is ArgumentException || ex is NotSupportedException || ex is System.Security.SecurityException)
+                {
+                    return false;
+                }
+            }
+        }
         private readonly byte[] secret, settings;
         private readonly TcpListener listener;
         private readonly Timer deadline;
@@ -178,16 +208,61 @@ namespace Simulant.Multiplayer
         }
 
         internal static DsrTransport Cloud(bool host, string code, int slot, string config)
+            => CloudWithGrant(host, code, slot, config, null);
+
+        internal sealed class ActivationRequired : Exception
         {
-            Check(HasRelay, "此 DLL 未配置公网中转，请使用 Tailscale 或配置自己的中转后重新编译。");
+            internal ActivationRequired() : base("房主授权未激活、已失效或激活码无效。") { }
+        }
+
+        internal static DsrTransport CloudWithGrant(bool host, string code, int slot, string config, string activation)
+        {
+            Check(HasRelay, "缺少或无法读取 Simulant.Relay.txt，请将管理员私发的配置放到 DLL 旁并重启 ACT。");
             int number = 0;
             if (!host)
                 Check(code != null && code.Length == 6 && int.TryParse(code, out number) && number >= 100000,
                     "请输入房主提供的六位数字。");
-            return new DsrTransport(host, number, slot, config, new IPEndPoint(IPAddress.Parse(RelayAddress), 443));
+            return new DsrTransport(host, number, slot, config, new IPEndPoint(IPAddress.Parse(RelayAddress), 443), activation);
         }
 
         private DsrTransport(bool host, int number, int slot, string config, IPEndPoint endpoint)
+            : this(host, number, slot, config, endpoint, null) { }
+
+        private static void ProveHost(Wire link, byte[] hello, string activation)
+        {
+            string keyName = "Simulant.RoomHost." + RelayAddress;
+            using (var key = CngKey.Exists(keyName) ? CngKey.Open(keyName) :
+                CngKey.Create(CngAlgorithm.ECDsaP256, keyName, new CngKeyCreationParameters {
+                    ExportPolicy = CngExportPolicies.None, KeyUsage = CngKeyUsages.Signing }))
+            using (var signer = new ECDsaCng(key))
+            {
+                byte[] point = key.Export(CngKeyBlobFormat.EccPublicBlob);
+                Check(point.Length == 72);
+                byte[] intro = new byte[activation == null ? 106 : 122];
+                hello.CopyTo(intro, 0);
+                intro[3] = (byte)'2';
+                intro[41] = 4;
+                Buffer.BlockCopy(point, 8, intro, 42, 64);
+                if (activation != null)
+                {
+                    Check(activation.Length == 32, "请输入 32 位房主激活码。");
+                    for (int i = 0; i < 16; i++)
+                        intro[106+i] = Convert.ToByte(activation.Substring(i*2,2),16);
+                }
+                link.Write(intro);
+                using (var challenge = link.Read())
+                {
+                    Check(challenge.ReadByte() == 19 && challenge.BaseStream.Length == 33, "中转未启用房主授权。");
+                    byte[] payload = new byte[32 + intro.Length];
+                    challenge.ReadBytes(32).CopyTo(payload, 0);
+                    intro.CopyTo(payload, 32);
+                    signer.HashAlgorithm = CngAlgorithm.Sha256;
+                    link.Write(signer.SignData(payload));
+                }
+            }
+        }
+
+        private DsrTransport(bool host, int number, int slot, string config, IPEndPoint endpoint, string activation)
         {
             Check(slot >= 1 && slot <= 8 && !string.IsNullOrEmpty(config));
             cloud = true;
@@ -212,13 +287,17 @@ namespace Simulant.Multiplayer
                 hello[4] = (byte)slot;
                 BitConverter.GetBytes(number).CopyTo(hello, 5);
                 settings.CopyTo(hello, 9);
-                uplink.Write(hello);
+                if (host) ProveHost(uplink, hello, activation);
+                else uplink.Write(hello);
                 using (var response = uplink.Read())
                 {
                     int kind = response.ReadByte(), value = response.ReadInt32();
                     Consumed(response);
                     if (kind == 2)
                     {
+                        if (value == 6) throw new ActivationRequired();
+                        if (value == 7) throw new InvalidDataException("该授权已有房间，请先关闭原房间。");
+                        if (value == 8) throw new InvalidDataException("请更新到支持房主授权的版本。");
                         var reasons = new[] { "连接失败", "服务器已满，请稍后再试。", "房间码无效或已过期。",
                             "正在练习，请等本轮结束。", "请检查 DLL 版本、预设和攻略是否相同。", "职能已被占用。" };
                         throw new InvalidDataException(reasons[value >= 1 && value <= 5 ? value : 0]);

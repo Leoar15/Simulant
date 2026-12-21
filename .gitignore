@@ -369,3 +369,6 @@ FodyWeavers.xsd
 /.local/
 /AGENTS.md
 Simulant.Relay.local.props
+Simulant.Relay.txt
+hosts.db*
+rooms.txt

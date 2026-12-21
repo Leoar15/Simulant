@@ -8,7 +8,13 @@ import time
 from collections import Counter, deque
 from contextlib import suppress
 
+import sys
+import sqlite3
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hostauth
+
 rooms = {}
+db = None
 clients = Counter()
 attempts = {}
 now = time.monotonic
@@ -44,6 +50,7 @@ def send(writer, raw):
 
 class Room:
     def __init__(self, owner, config):
+        self.grant = None
         self.owner = owner
         self.config = config
         self.members = {}
@@ -156,6 +163,17 @@ async def pump():
         heartbeat = tick - pulse >= 1
         if heartbeat:
             pulse = tick
+            try:
+                lines = ['房主授权ID 人数 状态']
+                for r in rooms.values():
+                    if r.grant and not hostauth.valid(db, r.grant):
+                        r.members[r.owner].close()
+                    lines.append(f"{r.grant or 'legacy'} {len(r.members)} {'进行中' if r.round else '等待'}")
+                with open(hostauth.STATUS + '.new', 'w') as status:
+                    print(*lines, sep='\n', file=status)
+                os.replace(hostauth.STATUS + '.new', hostauth.STATUS)
+            except (sqlite3.Error, OSError):
+                pass
         for room in list(rooms.values()):
             if room.round and tick > room.deadline:
                 room.end('房间等待超时。')
@@ -186,8 +204,26 @@ async def client(reader, writer):
         check(len(history) < 24)
         history.append(now())
         intro = await asyncio.wait_for(read(reader), 6)
-        magic, seat, code, config = struct.unpack('<4sBi32s', intro)
-        check(magic == b'SMR1' and 1 <= seat <= 8)
+        magic, seat, code, config = struct.unpack('<4sBi32s', intro[:41])
+        check(1 <= seat <= 8)
+        grant = None
+        if magic == b'SMR2':
+            check(code == 0 and len(intro) in (106, 122))
+            challenge = secrets.token_bytes(32)
+            writer.write(frame(b'\x13' + challenge))
+            await writer.drain()
+            proof = await asyncio.wait_for(read(reader), 6)
+            grant = hostauth.authorize(db, intro, challenge, proof)
+            if not grant or any(r.grant == grant for r in rooms.values()):
+                writer.write(frame(msg(2, 7 if grant else 6)))
+                await writer.drain()
+                return
+        else:
+            check(magic == b'SMR1' and len(intro) == 41)
+            if code == 0 and not hostauth.legacy(db):
+                writer.write(frame(msg(2, 8)))
+                await writer.drain()
+                return
         candidate = rooms.get(code)
         error = 0
         if sum(len(r.members) for r in rooms.values()) >= MAX_PLAYERS:
@@ -199,6 +235,7 @@ async def client(reader, writer):
                 while code == 0 or code in rooms:
                     code = secrets.randbelow(900000) + 100000
                 candidate = rooms[code] = Room(seat, config)
+                candidate.grant = grant
         elif not candidate:
             error = 2
         elif candidate.round:
@@ -225,7 +262,7 @@ async def client(reader, writer):
             count += 1
             check(count <= 90)
             room.handle(seat, packet)
-    except (ValueError, OSError, EOFError, struct.error):
+    except (ValueError, OSError, EOFError, struct.error, sqlite3.Error):
         pass
     finally:
         clients[ip] -= 1
@@ -246,6 +283,8 @@ async def client(reader, writer):
 
 
 async def main():
+    global db
+    db = hostauth.connect(True)
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     ctx.minimum_version = ssl.TLSVersion.TLSv1_2
     path = os.environ['CREDENTIALS_DIRECTORY']
