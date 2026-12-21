@@ -1,4 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
+	<Import Project="$(SimulantRelayConfig)" Condition="'$(SimulantRelayConfig)' != ''" />
+	<ItemGroup Condition="'$(SimulantRelayAddress)$(SimulantRelaySha256)$(SimulantRelayConfig)' != ''">
+		<AssemblyMetadata Include="Simulant.RelayAddress" Value="$(SimulantRelayAddress)" />
+		<AssemblyMetadata Include="Simulant.RelaySha256" Value="$(SimulantRelaySha256)" />
+	</ItemGroup>
+	<Target Name="ValidateSimulantRelay" BeforeTargets="PrepareForBuild"
+	        Condition="'$(SimulantRelayAddress)$(SimulantRelaySha256)$(SimulantRelayConfig)' != ''">
+		<Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(SimulantRelayAddress)', '^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$'))"
+		       Text="SimulantRelayAddress 必须是有效的 IPv4 地址。" />
+		<Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(SimulantRelaySha256)', '^[a-fA-F0-9]{64}$'))"
+		       Text="SimulantRelaySha256 必须是 64 位十六进制证书指纹。" />
+	</Target>
 
 	<PropertyGroup>
 		<ProjectGuid>{BD1DE001-BA1C-42FF-9A63-32D45E84EA04}</ProjectGuid>

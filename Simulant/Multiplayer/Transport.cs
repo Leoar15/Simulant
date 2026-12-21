@@ -6,6 +6,7 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Net.Security;
+using System.Reflection;
 using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Text;
@@ -46,8 +47,16 @@ namespace Simulant.Multiplayer
         private readonly bool owner;
         private readonly bool cloud;
         internal string RoomCode { get; private set; }
-        private const string RelayAddress = "8.133.163.214";
-        private const string Certificate = "6900FDDB073148BA629B731080EC48FB86C3987401BAD903590D85EF31C56ED8";
+        private static string BuildSetting(string key)
+        {
+            foreach (var item in typeof(DsrTransport).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>())
+                if (item.Key == key) return item.Value;
+            return null;
+        }
+
+        private static readonly string RelayAddress = BuildSetting("Simulant.RelayAddress");
+        private static readonly string Certificate = BuildSetting("Simulant.RelaySha256")?.ToUpperInvariant();
+        internal static bool HasRelay => !string.IsNullOrEmpty(RelayAddress) && Certificate?.Length == 64;
         private readonly byte[] secret, settings;
         private readonly TcpListener listener;
         private readonly Timer deadline;
@@ -170,6 +179,7 @@ namespace Simulant.Multiplayer
 
         internal static DsrTransport Cloud(bool host, string code, int slot, string config)
         {
+            Check(HasRelay, "此 DLL 未配置公网中转，请使用 Tailscale 或配置自己的中转后重新编译。");
             int number = 0;
             if (!host)
                 Check(code != null && code.Length == 6 && int.TryParse(code, out number) && number >= 100000,
@@ -192,7 +202,7 @@ namespace Simulant.Multiplayer
                 var pending = client.BeginConnect(endpoint.Address, Port, null, null);
                 using (var wait = pending.AsyncWaitHandle)
                 {
-                    Check(wait.WaitOne(12000), "连接上海中转超时，请重试或切换 Tailscale。");
+                    Check(wait.WaitOne(12000), "连接公网中转超时，请重试或切换 Tailscale。");
                     client.EndConnect(pending);
                 }
                 uplink.Secure();

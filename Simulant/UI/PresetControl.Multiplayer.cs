@@ -85,7 +85,7 @@ namespace Simulant.UI
             internal DsrWindow(PresetControl ui)
             {
                 _ui = ui;
-                Text = "绝龙诗联机   ·   上海中转 / Tailscale";
+                Text = "绝龙诗联机   ·   公网中转 / Tailscale";
                 StartPosition = FormStartPosition.CenterScreen;
                 AutoScaleMode = AutoScaleMode.Dpi;
                 AutoScaleDimensions = new SizeF(96, 96);
@@ -194,8 +194,8 @@ namespace Simulant.UI
                 _invitation.MaxLength = _tail.Checked ? 60 : 6;
                 if (!_tail.Checked)
                 {
-                    _address.Text = "上海中转   ·   加密连接   /   2 至 8 人";
-                    Status("房主创建房间后，队友输入六位数字加入。");
+                    _address.Text = DsrTransport.HasRelay ? "公网中转   ·   加密连接   /   2 至 8 人" : "此 DLL 未配置公网中转";
+                    Status(DsrTransport.HasRelay ? "房主创建房间后，队友输入六位数字加入。" : "请勾选「使用 Tailscale」，或编译时配置自己的中转。");
                     Draw();
                     return;
                 }

@@ -1,6 +1,6 @@
-# 上海联机中转
+# 自建联机中转
 
-Python 3.12 标准库，使用 systemd 管理。服务以动态低权限用户运行，TCP 443 使用带证书指纹校验的 TLS 二进制协议。没有网页或管理端。服务私钥只保存在服务器的 /etc/simulant-relay/key.pem，证书为同目录 server.pem。更换证书时应先安排更新客户端 Transport.cs 中的 SHA-256 指纹。
+Python 3.12 标准库，使用 systemd 管理。服务以动态低权限用户运行，TCP 443 使用带证书指纹校验的 TLS 二进制协议。没有网页或管理端。服务私钥只保存在服务器的 /etc/simulant-relay/key.pem，证书为同目录 server.pem。按[构建说明](../构建说明.md)在编译时注入自建中转的 IPv4 地址和证书 SHA-256 指纹。更换证书时同步更新客户端。
 
 - 服务位置为 /opt/simulant-relay/relay.py，单元文件位于 /etc/systemd/system/simulant-relay.service。
 - 通过 systemctl status simulant-relay 和 journalctl -u simulant-relay 检查状态。更新前先检查是否有正在练习的连接，重启会清空全部房间。

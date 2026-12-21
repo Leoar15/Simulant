@@ -28,7 +28,7 @@
 
 ### 编译联机版
 
-玩家可直接下载本仓库 Release 的 DLL。下文链接的上游发布包不含这些新增练习。在 Windows 上安装 Git、.NET SDK 和 .NET Framework 4.8 开发包后，运行以下命令。
+玩家可直接下载本仓库 Release 的 DLL。自行编译默认仅启用单人和 Tailscale，六位房间码需要[配置自己的中转服务器](构建说明.md)。下文链接的上游发布包不含这些新增练习。在 Windows 上安装 Git、.NET SDK 和 .NET Framework 4.8 开发包后，运行以下命令。
 
 ```powershell
 git clone --recurse-submodules https://github.com/Leoar15/Simulant.git
