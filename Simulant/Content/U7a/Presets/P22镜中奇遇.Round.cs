@@ -155,7 +155,7 @@ namespace Simulant.Content.U7a.Presets
 
             private void StartFirstPull()
             {
-                PullTank(Plan.FirstPull, () => _fight.Oracle.Pos, FirstCast, FirstCast,
+                PullTank(Plan.FirstPull, () => _fight.Oracle.Pos, FirstCast - .35, FirstCast, FirstCast,
                     () => _fight.Oracle.FollowTopEnmity = EnmityFollowMode.Disabled);
             }
 
@@ -168,7 +168,11 @@ namespace Simulant.Content.U7a.Presets
                 FollowOtherMelee(RedBaitMoveBy);
                 var tankBait = Plan.RedBait(0);
                 var turnPoint = Plan.SecondPullTurnPoint(_fight.Oracle.Pos, tankBait);
-                PullTank(turnPoint, () => tankBait, RedArrive, RedHold, MoveOtherMeleeToRedBaits);
+                // MT 经过折点还要跑到红镜引导位，近战也要等折返后才能散开。
+                double remaining = turnPoint.Equals(tankBait) ? 0 :
+                    (Vector2.Distance(turnPoint.Midpoint(), tankBait.Midpoint()) + 1.5) / 6;
+                double turnBy = Math.Min(RedBaitMoveBy, RedArrive - remaining - .2);
+                PullTank(turnPoint, () => tankBait, turnBy, RedArrive, RedHold, MoveOtherMeleeToRedBaits);
             }
 
             private void FollowOtherMelee(double until)
@@ -188,7 +192,7 @@ namespace Simulant.Content.U7a.Presets
                     Move(slot, Plan.RedBait(slot), RedArrive, RedHold, urgent: true);
             }
 
-            private void PullTank(SimPosition turnPoint, Func<SimPosition> destination, double arrive, double hold, Action onTurn)
+            private void PullTank(SimPosition turnPoint, Func<SimPosition> destination, double turnBy, double arrive, double hold, Action onTurn)
             {
                 var tank = _fight.Party[0];
                 if (_fight.Self == 0)
@@ -198,7 +202,7 @@ namespace Simulant.Content.U7a.Presets
                 }
 
                 var sampledTurnPoint = turnPoint.Sample(_fight.Random);
-                tank.MoveNetworkTo(sampledTurnPoint, speedParam: 60, onArrived: () =>
+                tank.MoveNetworkForMechanic(sampledTurnPoint, 60, RoundOrigin + turnBy, () =>
                 {
                     if (RoundNow >= hold)
                         return;

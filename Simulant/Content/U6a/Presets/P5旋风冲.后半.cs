@@ -113,7 +113,8 @@ namespace Simulant.Content.U6a.Presets
             tl.At(15.40,()=>_tailWarrior.Cast(0x62DAu,target:_tailWarrior,castTime:4.7f,executeOnFinish:false),"无维空间读条");
             tl.At(16.807,()=>_tailMage.ExecuteActionEffect(0x63E4u,_tailMage),"圣坛核爆主读条完成");
             for(int t=0;t<8;t++){int actor=t;foreach(var node in _tail.Route(t)){
-                var step=node;tl.At(step.At,()=>MoveBot(actor,FromWarrior(step.Point),6,6.5),"队友连续走位");
+                // 火液、核爆与俯冲在途中取样，6 秒是移动规划上限，不能把连续折返当作新的起跑机会。
+                var step=node;tl.At(step.At,()=>MoveBot(actor,FromWarrior(step.Point),6,6.5,maxReaction:0),"队友连续走位");
             }}
             tl.At(WrathTailPlan.Dive,()=>{ResolveTwin(_tailDark,0x6B8Du);ResolveTwin(_tailWing,0x6B8Eu);},"双龙俯冲");
             tl.At(WrathTailPlan.Empty,()=>{

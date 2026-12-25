@@ -82,7 +82,7 @@ namespace Simulant.Content.U5a.Presets
             {
                 for (int slot = 0; slot < 8; slot++)
                     if (slot != MySlot)
-                        Party[slot].MoveNetworkTo(WormholeFinishPlan.Center + new Vector2((slot % 4 - 1.5f) * .35f, slot / 4 * .4f), 60);
+                        Party[slot].MoveNetworkForMechanic(WormholeFinishPlan.Center + new Vector2((slot % 4 - 1.5f) * .35f, slot / 4 * .4f), 60, _origin + 40.7);
                 if (Guidance != 0) Speak("八号冲锋已过，回中场八人分摊。");
             }, "分摊前回中");
             timeline.At(37.1, () =>
@@ -116,7 +116,7 @@ namespace Simulant.Content.U5a.Presets
             {
                 for (int slot = 0; slot < 8; slot++)
                     if (slot != MySlot)
-                        Party[slot].MoveNetworkTo(WormholeFinishPlan.Destination(slot, _firstCount, _secondCount), 60);
+                        Party[slot].MoveNetworkForMechanic(WormholeFinishPlan.Destination(slot, _firstCount, _secondCount), 60, _origin + 45.3);
             }, "计数分队");
             timeline.At(44.9, () =>
             {

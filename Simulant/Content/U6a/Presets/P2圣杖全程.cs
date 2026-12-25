@@ -136,7 +136,9 @@ namespace Simulant.Content.U6a.Presets
             for(int i=0;i<2;i++){int s=_front.Mark[i];Party[s].ActorControl(ActorControlCategory.TargetIcon,(uint)(0x32+i),Party[s].Id);}
             GameChat.SendEcho("［双剑］一剑 "+Roles[_front.Mark[0]]+"，二剑 "+Roles[_front.Mark[1]]+"。");
             if(Guidance==1)GameChat.SendEcho("［本人］"+(_front.Away[PlayerSlot-1]?"一剑组，去暗骑对面":"二剑组，去暗骑同侧")+"，从斜点往"+(_front.Turn>0?"顺时针":"逆时针")+"偏一点；先背对双眼。");
-            MoveFront(s=>_front.Place(s,false),P2SanctityPlan.Gaze+.55);
+            // 首次背对双眼会中断网络移动。允许等人先跑时，必须在这次转身前到位。
+            bool teaching=EntityManager.PlayerBehavior.MovementMode==AiMovementMode.Teaching;
+            MoveFront(s=>_front.Place(s,false),P2SanctityPlan.Gaze + (teaching ? .55 : -.7));
         }
         private void Rotate()
         {

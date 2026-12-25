@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Simulant.Simulation.Geometry;
+using Simulant.Simulation.Timeline;
 using static Simulant.Utils.Maths.Angles;
 
 namespace Simulant.Simulation.Runtime
@@ -19,6 +20,10 @@ namespace Simulant.Simulation.Runtime
             public byte Speed = RunSpeed;
             public Func<SimPosition> Follow;
             public double SampleFirst, SampleSecond, NorthHeading;
+            public AiDeparture Departure;
+            public SimScheduleScope Scope;
+            public bool ScriptedMove, TimedDeparture;
+            public Action OnArrived;
         }
 
         internal void FollowForMechanic(SimActor actor, Func<SimPosition> destination, double until, double northHeading)
@@ -46,6 +51,13 @@ namespace Simulant.Simulation.Runtime
                     Immediate = true
                 };
                 plan.Destination = SampleFollowTarget(plan);
+                // 动态跟随的下一段可能尚不可见。只延后首次起跑，后续追踪不重新计时。
+                if (state.Options.MovementMode != AiMovementMode.Teaching)
+                {
+                    var now = Math.Max(_scheduler.ElapsedSeconds, state.SuspendedUntil);
+                    var travel = Vector2.Distance(_movement.PositionAfterKnockback(actor), plan.Destination) / 6.0 + .4;
+                    PlanDeparture(state, plan, now, travel, .8);
+                }
 
                 if (CanResumeMovement(state, _scheduler.ElapsedSeconds))
                     _movement.Stop(actor);
@@ -98,6 +110,10 @@ namespace Simulant.Simulation.Runtime
                 return;
             }
 
+            // 目标在等待期间也会变化，剩余时间不足时立即释放跟随。
+            if (plan.Departure != null && now + TravelTime(position, plan) < plan.Latest &&
+                WaitingForPlayer(state, plan, now)) return;
+            plan.Departure = null;
             // 目标会随玩家改变，尽力追赶即可；是否赶上由机制按实际位置判断。
             TrySprint(plan, position, now);
             CancelOwnCast(state);
@@ -107,11 +123,14 @@ namespace Simulant.Simulation.Runtime
 
         /// <summary>绝对时间均以会话调度器为基准；保持时间覆盖最后一次相关机制判定。</summary>
         internal void MoveForMechanic(SimActor actor, SimPosition area, double arriveBy, double holdUntil,
-            bool urgent, double northHeading, bool gapClose, bool gapCloseOnly = false, IReadOnlyList<Vector2> waypoints = null)
+            bool urgent, double northHeading, bool gapClose, bool gapCloseOnly = false, IReadOnlyList<Vector2> waypoints = null,
+            double maxReaction = double.PositiveInfinity)
         {
             if (actor.IsRemoteParticipant) return;
             if (!Finite(arriveBy) || !Finite(holdUntil) || holdUntil < arriveBy)
                 throw new ArgumentException("目标时间必须有效，且保持站位的结束时间不能早于目标时间。");
+            if (double.IsNaN(maxReaction) || maxReaction < 0)
+                throw new ArgumentOutOfRangeException(nameof(maxReaction));
 
             lock (_gate)
             {
@@ -128,8 +147,9 @@ namespace Simulant.Simulation.Runtime
                 var now = Math.Max(_scheduler.ElapsedSeconds, state.SuspendedUntil);
                 var position = _movement.PositionAfterKnockback(actor);
                 var hasWaypoints = waypoints?.Count > 0;
-                // 关闭延迟与紧急意图都直接就位，不让自动读条、滑步、贪刀或绕路推迟移动。
-                var immediate = urgent || hasWaypoints || !state.Options.DelayArrival;
+                // 紧急走位和新模式用直达路线。反应时间单独处理，避免与贪刀、滑步和绕路叠加。
+                var immediate = urgent || hasWaypoints || !state.Options.DelayArrival ||
+                    state.Options.MovementMode != AiMovementMode.Teaching;
                 var plan = new MovePlan
                 {
                     Destination = destination,
@@ -209,12 +229,15 @@ namespace Simulant.Simulation.Runtime
                         plan.StageAt = now + Math.Min(spare, 0.5 + _random.NextDouble() * 1.5);
                     }
 
-                    // 延迟到达只推迟实体自己的出发安排，仍预留更新余量；关闭或紧急时尽早出发。
+                    // 保留旧教学模式的到位计划。新模式另按走位窗口计算反应时间。
                     var earliest = now + TravelTime(position, plan);
                     plan.Arrival = Math.Max(earliest, plan.Arrival);
                 }
                 else
                     plan.Arrived = true;
+
+                // 无需移动时也推进反应抽样，避免某台机器恰好站在容差内导致后续联机随机序列错位。
+                PlanDeparture(state, plan, now, TravelTime(position, plan) + (gapClose ? .4 : 0), maxReaction);
 
                 if (CanResumeMovement(state, _scheduler.ElapsedSeconds))
                     _movement.Stop(actor);
@@ -304,9 +327,28 @@ namespace Simulant.Simulation.Runtime
                 return;
             }
 
+            if (plan.Scope?.IsCancelled == true)
+            {
+                _movement.Stop(actor);
+                SetSprintEffect(state, false);
+                state.Move = null;
+                return;
+            }
+
             if (plan.Follow != null)
             {
                 UpdateFollowing(state, plan, now);
+                return;
+            }
+
+            if (WaitingForPlayer(state, plan, now))
+                return;
+
+            if (plan.ScriptedMove)
+            {
+                state.Move = null;
+                _scheduler.RunInScope(plan.Scope, () =>
+                    _movement.MoveNetworkTo(actor, plan.Destination, plan.Speed, plan.OnArrived));
                 return;
             }
 
@@ -441,7 +483,9 @@ namespace Simulant.Simulation.Runtime
         // 每段移动最多开启一次冲刺；下一条移动指令重新从正常跑速开始。
         private static bool TrySprint(MovePlan plan, Vector2 position, double now)
         {
-            if (plan.Speed != RunSpeed || now + TravelTime(position, plan) <= plan.Latest)
+            // 预留的轮询和原生插值时间已有 0.4 秒。不要因为等到最晚出发后的一两次轮询就全员冲刺。
+            var grace = plan.TimedDeparture ? 2 * TickSeconds : 0;
+            if (plan.Speed != RunSpeed || now + TravelTime(position, plan) <= plan.Latest + grace)
                 return false;
 
             plan.Speed = 78;

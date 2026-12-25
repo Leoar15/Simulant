@@ -10,6 +10,7 @@ using System.Numerics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace Simulant.Multiplayer
 {
@@ -93,9 +94,41 @@ namespace Simulant.Multiplayer
         }
 
         internal bool Owner=>_wire.IsOwner;
+        internal AiMovementMode MovementMode { get; private set; }
+        internal int HostSlot { get; private set; }
         internal byte[] Take()=>_wire.TakeSupport(Number);
         internal void Send(byte kind,byte[] payload)=>_wire.SendSupport(Number,kind,payload);
         internal bool IsRemote(int slot) => slot != Slot && slot >= 1 && slot <= 8 && (Mask & (1 << slot)) != 0;
+
+        // 走位模式属于本轮房主设置。第一帧由房主通过准备通道发出，后续帧仍留给减奶表。
+        // 0xFF 与表格分片编号不重叠。队员的本地设置只在单人或自己建房时生效。
+        internal async Task SyncMovementMode(AiMovementMode local, Func<bool> active)
+        {
+            const byte header = 0xFF;
+            if (Owner)
+            {
+                if (!Enum.IsDefined(typeof(AiMovementMode), local))
+                    throw new InvalidOperationException("AI 走位模式无效。");
+                HostSlot = Slot;
+                MovementMode = local;
+                Send(15, new byte[] { header, (byte)local });
+                return;
+            }
+
+            var timer = Stopwatch.StartNew();
+            while (active() && timer.Elapsed.TotalSeconds < 25)
+            {
+                var packet = Take();
+                if (packet == null) { await Task.Delay(25); continue; }
+                if (packet.Length != 4 || packet[0] != 15 || !IsRemote(packet[1]) || packet[2] != header ||
+                    !Enum.IsDefined(typeof(AiMovementMode), (AiMovementMode)packet[3]))
+                    throw new InvalidOperationException("房主的 AI 走位设置无效，请检查插件版本。");
+                HostSlot = packet[1];
+                MovementMode = (AiMovementMode)packet[3];
+                return;
+            }
+            throw new InvalidOperationException("未收到房主的 AI 走位设置。");
+        }
 
         internal void WaitForChapter(SimSession session, SimScheduler clock, int chapter, Action proceed)
         {

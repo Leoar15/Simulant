@@ -65,7 +65,10 @@ namespace Simulant.Multiplayer
              "死亡轮回剑（坦克）|死亡轮回剑（DPS）|死亡轮回剑（坦克）|死亡轮回剑（DPS）|死亡轮回剑（坦克）|三剑一体（DPS）|三剑一体（坦克）|三剑一体（DPS）|三剑一体（坦克）|无尽顿悟剑|" +
              "无尽顿悟剑|无尽顿悟剑").Split('|'),
         };
-        const int MaxItems=2304, ChunkSize=500, MaxParts=24;
+        // The relay allows 24 preparation frames. Reserve the first for AI settings
+        // and keep the full original 12,000-byte workbook budget in the remaining 23.
+        const int MaxItems=2304, MaxPlanBytes=12000, MaxParts=23;
+        const int ChunkSize=(MaxPlanBytes+MaxParts-1)/MaxParts;
 
         static void Require(bool ok){if(!ok)throw new InvalidDataException("房主减奶安排无效或版本不一致。");}
         internal static byte[] Encode(P2Sheet p)
@@ -137,7 +140,7 @@ namespace Simulant.Multiplayer
                     w.Write(checked((ushort)bytes.Length));
                     w.Write(bytes);
                 }
-                if(stream.Length>MaxParts*ChunkSize)
+                if(stream.Length>MaxPlanBytes)
                     throw new InvalidDataException("全程安排超过联机容量，请减少安排或选择较晚的起始阶段。");
                 return stream.ToArray();
             }
@@ -145,7 +148,7 @@ namespace Simulant.Multiplayer
 
         internal static DsrSupportCourse DecodeCourse(byte[] bytes,int slot)
         {
-            Require(bytes.Length<=MaxParts*ChunkSize);
+            Require(bytes.Length<=MaxPlanBytes);
             using(var r=new BinaryReader(new MemoryStream(bytes))){
                 Require(r.ReadByte()==0xC6);
                 int start=r.ReadByte(),reset=r.ReadByte(),scenery=r.ReadByte();
@@ -166,6 +169,7 @@ namespace Simulant.Multiplayer
 
         static void PublishBytes(DsrRound round,byte[] bytes)
         {
+            Require(bytes.Length<=MaxPlanBytes);
             for(int i=0;i<bytes.Length;i+=ChunkSize){
                 int n=Math.Min(ChunkSize,bytes.Length-i);
                 var part=new byte[n+2];
@@ -187,7 +191,8 @@ namespace Simulant.Multiplayer
                 while(active()&&timer.Elapsed.TotalSeconds<25){
                     var packet=round.Take();
                     if(packet==null){await Task.Delay(25);continue;}
-                    Require(packet.Length>=5&&packet.Length<=ChunkSize+4&&packet[0]==15&&packet[2]==part++&&part<=MaxParts&&packet[3]<=1);
+                    Require(packet.Length>=5&&packet.Length<=ChunkSize+4&&data.Length+packet.Length-4<=MaxPlanBytes&&
+                        packet[0]==15&&packet[2]==part++&&part<=MaxParts&&packet[3]<=1);
                     data.Write(packet,4,packet.Length-4);
                     if(packet[3]==1)return data.ToArray();
                 }

@@ -51,6 +51,15 @@ namespace Simulant.UI
             _partyOptions = CreatePartyOptions(_draft.SimulatedParty);
             partyTab.Controls.Add(table);
             new OptionEditor(table, toolTip).Build(_partyOptions);
+            var mode = _partyOptions.Single(o => o.PropertyName == nameof(SimActorBehaviorOptions.MovementMode));
+            var delay = _partyOptions.Single(o => o.PropertyName == nameof(SimActorBehaviorOptions.DelayArrival));
+            void UpdateDelayOption()
+            {
+                // 切换模式时保留教学模式原来的勾选状态。
+                delay.Label.Enabled = delay.Control.Enabled = mode.GetValue<AiMovementMode>() == AiMovementMode.Teaching;
+            }
+            ((ComboBox)mode.Control).SelectedIndexChanged += (_, __) => UpdateDelayOption();
+            UpdateDelayOption();
             tabs.TabPages.Add(partyTab);
 
             var miscTab = new TabPageEx
@@ -137,7 +146,7 @@ namespace Simulant.UI
                 // 按实际字体测量路径和两个选项页，切换标签时保持窗口大小。
                 foreach (var path in _miscOptions.OfType<FilePathOption>())
                     path.FitPathWidth();
-                foreach (var combo in miscTable.Controls.OfType<ComboBox>())
+                foreach (var combo in miscTable.Controls.OfType<ComboBox>().Concat(table.Controls.OfType<ComboBox>()))
                     combo.Width = combo.Items.Cast<object>().Max(item => TextRenderer.MeasureText(combo.GetItemText(item), combo.Font).Width)
                         + SystemInformation.VerticalScrollBarWidth + combo.Font.Height;
                 var pages = tabs.TabPages.Cast<TabPage>()
@@ -155,14 +164,22 @@ namespace Simulant.UI
 
         private static List<SimOptionBase> CreatePartyOptions(SimActorBehaviorOptions value) => new List<SimOptionBase>
         {
-            new LabelOption("用于所有预设的模拟队员，不接管自己的角色。\r\n保存后从下一次模拟开始生效。"),
+            new LabelOption("所有预设共用，保存后下次练习生效。联机走位模式由房主选择。"),
+            new ComboBoxOption<AiMovementMode>(nameof(value.MovementMode), "AI 走位模式", value.MovementMode,
+                new Map<AiMovementMode>
+                {
+                    [AiMovementMode.Teaching] = "教学模式",
+                    [AiMovementMode.Realistic] = "实战模式",
+                    [AiMovementMode.Independent] = "自主判断模式"
+                }, "只影响模拟队员。教学模式沿用原有走位。"),
+            new LabelOption("实战模式下，队员延迟 0.4～0.8 秒错开起跑。自主判断模式下，队员等你先动。\r\n联机时以房主的移动为准。时间紧时，队员会提前出发。"),
+            new CheckBoxOption(nameof(value.DelayArrival), "延迟到达安全位置", value.DelayArrival,
+                "仅教学模式生效。紧急走位仍会立即出发。"),
             new CheckBoxOption(nameof(value.AttackTarget), "保持攻击 Boss", value.AttackTarget, "仅作为演出效果"),
             new DecimalOption(nameof(value.IdleRadius), "空闲走动半径范围（米）", value.IdleRadius, 3, 0, 1,
                 "没有机制站位约束时，原地小范围随机走动的半径，仅作为演出效果"),
             new DecimalOption(nameof(value.RouteAngleDegrees), "绕路角度范围（°）", value.RouteAngleDegrees, 90, 0, 0,
                 "时间允许时，走位过程中随机加入的小幅转折，仅作为演出效果"),
-            new CheckBoxOption(nameof(value.DelayArrival), "延迟到达安全位置", value.DelayArrival,
-                "防止模拟实体过早到达正确位置，干扰判断机制"),
         };
 
         private static Map<Keys> CreateGroundTeleportKeys()

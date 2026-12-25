@@ -81,6 +81,7 @@ namespace Simulant.Simulation.Runtime
             {
                 actor.StopMoving();
                 actor.StopCasting();
+                actor.ForcedMovementUntil = 0;
                 actor.BehaviorController?.ResetStage(actor);
             }
 

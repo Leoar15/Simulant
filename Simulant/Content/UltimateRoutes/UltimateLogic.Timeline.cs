@@ -13,6 +13,8 @@ namespace Simulant.Content.UltimateRoutes
 {
     internal sealed partial class UltimateLogic
     {
+        private double _chapterOrigin;
+
         // Keep mutable samples out of the route definitions. Retry, stop and
         // stage changes must never reuse another pull's positions.
         private sealed class Sample
@@ -38,8 +40,8 @@ namespace Simulant.Content.UltimateRoutes
             }
             ReportPracticeEntries("离开场地",Array.Empty<int>());
             var timeline=Compile(stage,travel,actors,effects,Self,_options.Guidance,()=>RequestFinish(index,scope));
-            double now=Scheduler.ElapsedSeconds;
-            Scheduler.PlayAt(timeline,now,now,scope);
+            _chapterOrigin=Scheduler.ElapsedSeconds;
+            Scheduler.PlayAt(timeline,_chapterOrigin,_chapterOrigin,scope);
         }
 
         // Build all timed nodes before play. Offsets are relative to this chapter,
@@ -126,8 +128,27 @@ namespace Simulant.Content.UltimateRoutes
                 }
                 tl.At(hit,()=>Resolve(samples,actors,effects,self),group.First().Name);
             }
+            // 走动示范、途中有命中判定或记忆落点的路段必须保留原始轨迹。
+            var checks=stage.Beats.Where(b=>b.Scored || b.PushOrigin.HasValue).Select(b=>b.At)
+                .Concat(stage.Beats.Where(b=>b.Moving.HasValue).Select(b=>b.At-.35))
+                .Concat(stage.Beats.Where(b=>b.Facing.Count>0).Select(b=>b.At-.06))
+                .Concat(stage.Beats.SelectMany(b=>b.Trails.Select(t=>b.At-t.Delay))).ToArray();
             foreach(var leg in travel.Legs.Where(l=>!l.Push && l.Slot!=self))
-                tl.At(leadIn+leg.Start,()=>Party[leg.Slot].MoveNetworkTo(leg.To,leg.Speed),"队友移动");
+            {
+                bool fixedTiming=leg.Speed<60 || leg.End-leg.Start<=.5 || checks.Any(t=>t>leg.Start && t<leg.Deadline);
+                tl.At(leadIn+leg.Start,()=>{
+                    var member=Party[leg.Slot];
+                    if(fixedTiming || EntityManager.PlayerBehavior.MovementMode==AiMovementMode.Teaching)
+                    {
+                        member.MoveNetworkTo(leg.To,leg.Speed);
+                        return;
+                    }
+                    // 原计划通常只余 0.24 秒。仅在安全路段用短冲刺多留至多半秒给起跑反应。
+                    double duration=leg.End-leg.Start;
+                    byte speed=(byte)Math.Min(78,Math.Ceiling(leg.Speed*duration/(duration-.5)));
+                    member.MoveNetworkForMechanic(leg.To,speed,_chapterOrigin+leadIn+leg.Deadline);
+                },"队友移动");
+            }
             tl.Repeat(leadIn,.15,(int)(stage.Duration/.15)+1,_=>CheckEdge(),"场地边界");
             tl.At(leadIn+stage.Duration+.65,complete,"完成 "+stage.Title);
             return tl;

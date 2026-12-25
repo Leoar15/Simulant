@@ -126,6 +126,35 @@ function Read-DsrEvent($peer,$prefix){
     if(!$values[0].StartsWith($prefix)){throw "Unexpected control event $($values[0])"}
     return $values[0]
 }
+$modeType=$a.GetType('Simulant.Simulation.Runtime.AiMovementMode',$true)
+$syncMode=$round.GetMethod('SyncMovementMode',$ins)
+$active=[Delegate]::CreateDelegate([Func[bool]],[Environment].GetProperty('Is64BitProcess').GetGetMethod())
+function Assert-RoomMovementMode($peersInRound,[int]$ownerSlot,[int]$selected){
+    # Start the receivers first. Local guest preferences intentionally differ from the host.
+    $tasks=@()
+    foreach($controller in $peersInRound){
+        if($round.GetProperty('Owner',$ins).GetValue($controller)){continue}
+        $guestMode=[Enum]::ToObject($modeType,[int](($selected+1)%3))
+        $tasks+=$syncMode.Invoke($controller,[object[]]@($guestMode,$active))
+    }
+    $chosen=[Enum]::ToObject($modeType,$selected)
+    $tasks+=$syncMode.Invoke($peersInRound[0],[object[]]@($chosen,$active))
+    $watch=[Diagnostics.Stopwatch]::StartNew()
+    foreach($task in $tasks){
+        while(!$task.IsCompleted){
+            if($watch.ElapsedMilliseconds -gt 8000){throw 'AI movement mode not received'}
+            [Windows.Forms.Application]::DoEvents()
+            Start-Sleep -Milliseconds 8
+        }
+        $null=$task.GetAwaiter().GetResult()
+    }
+    foreach($controller in $peersInRound){
+        if($round.GetProperty('MovementMode',$ins).GetValue($controller) -ne $chosen -or
+           $round.GetProperty('HostSlot',$ins).GetValue($controller) -ne $ownerSlot){
+            throw 'Room AI movement mode or host slot disagrees'
+        }
+    }
+}
 $addr=[Net.IPAddress]::Loopback
 foreach ($n in 2,8) {
     $secret=$room.GetMethod('NewCode',$static).Invoke($null,$null)
@@ -178,7 +207,6 @@ foreach ($n in 2,8) {
         $ix=0
         foreach($j in 'WAR DRK WHM SCH DRG SAM BRD RDM'.Split(' ')){$jobs[$ix]=[Enum]::Parse($job,$j);$ix++}
         $file=(Resolve-Path "$PSScriptRoot/../DSR-P1-P7-WAR-DRK-WHM-SCH.xlsx").Path
-        $active=[Delegate]::CreateDelegate([Func[bool]],[Environment].GetProperty('Is64BitProcess').GetGetMethod())
         $run=$a.GetType('Simulant.Content.U6a.Presets.P2SupportRun',$true)
         $castType=$run.GetNestedType('Cast',[Reflection.BindingFlags]'NonPublic')
         $timer=$a.GetType('Simulant.Simulation.Timeline.SimScheduler',$true)
@@ -214,6 +242,7 @@ foreach ($n in 2,8) {
             foreach($i in 1..($n-1)){ $null=Read-DsrEvent $peers[$i] $msg }
             $plan=$sheet.GetMethod('LoadPhase',$static).Invoke($null,[object[]]@($file,$jobs,7,$phase))
             $ctrl=@(foreach($slot in 1..$n){$round.GetConstructors($ins)[0].Invoke([object[]]@($peers[$slot-1],$rn,$slot,$mask))})
+            Assert-RoomMovementMode $ctrl 1 ($rn%3)
             # Add synthetic DY values, including both P4 pages. P7 deliberately spans multiple packets.
             $floors=$sheet.GetField('Floors',$ins).GetValue($plan)
             $damage=$sheet.GetField('Damage',$ins).GetValue($plan)
@@ -316,6 +345,7 @@ foreach ($n in 2,8) {
             $msg=Read-DsrEvent $peers[0] "PREPARE $rn "
             foreach($i in 1..($n-1)){$null=Read-DsrEvent $peers[$i] $msg}
             $ctrl=@(foreach($slot in 1..$n){$round.GetConstructors($ins)[0].Invoke([object[]]@($peers[$slot-1],$rn,$slot,$mask))})
+            Assert-RoomMovementMode $ctrl 1 ($rn%3)
             $course=$courseType.GetMethod('Load',$static).Invoke($null,[object[]]@($file,$jobs,1,7,$start,$reset,1))
             $supportPlan.GetMethod('PublishCourse',$static).Invoke($null,[object[]]@($ctrl[0],$course))
             $sims=@()
@@ -401,6 +431,35 @@ foreach ($n in 2,8) {
         foreach($peer in $peers){$null=Read-DsrEvent $peer 'PREPARE 11 '}
         $peers[-1].Dispose()
         foreach($i in 0..($n-2)){$null=Read-DsrEvent $peers[$i] 'END 11 '}
-        "PASS actual DLL: $n peers, poses, chapter barrier, host finish, restart, disconnect."
+        "PASS actual DLL: $n peers, all AI movement modes, poses, chapter barrier, host finish, restart, disconnect."
     } finally {foreach($peer in $peers){$peer.Dispose()}}
+}
+
+# An extra loopback room with non-contiguous seats. No MT is present. A 12,000-byte
+# plan must leave one of the relay's 24 preparation frames for the mode selection.
+if(!$Cloud -and !$TunnelPort){
+    $peers=@()
+    try {
+        $secret=$room.GetMethod('NewCode',$static).Invoke($null,$null)
+        $peers+=$room.GetMethod('Host',$static).Invoke($null,[object[]]@($addr,0,$secret,7,$key))
+        $port=$room.GetProperty('Port',$ins).GetValue($peers[0])
+        $peers+=$room.GetMethod('Join',$static).Invoke($null,[object[]]@($addr,$port,$secret,3,$key))
+        $mask=(1 -shl 7) -bor (1 -shl 3)
+        $room.GetMethod('Begin',$ins).Invoke($peers[0],$null)
+        foreach($peer in $peers){$null=Read-DsrEvent $peer 'PREPARE 1 '}
+        $ctrl=@(foreach($i in 0,1){$round.GetConstructors($ins)[0].Invoke([object[]]@($peers[$i],1,@(7,3)[$i],$mask))})
+        Assert-RoomMovementMode $ctrl 7 2
+        $data=[byte[]]::new(12000)
+        $supportPlan.GetMethod('PublishBytes',$static).Invoke($null,[object[]]@($ctrl[0],$data))
+        $parts=0
+        $size=0
+        do {
+            $packet=Read-SupportPacket $ctrl[1] 15
+            if($packet[1] -ne 7 -or $packet[2] -ne $parts -or $packet.Length -gt 602){throw 'Bad preparation frame'}
+            $size+=$packet.Length-4
+            $parts++
+        } until($packet[3] -eq 1)
+        if(($parts+1) -gt 24 -or $size -ne $data.Length){throw 'Relay preparation budget exceeded'}
+        "PASS D3 host and H1 guest, movement settings plus $parts plan frames, $size bytes."
+    }finally{foreach($peer in $peers){$peer.Dispose()}}
 }

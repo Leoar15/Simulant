@@ -24,6 +24,9 @@ namespace Simulant.Simulation.Runtime
         private SimMovementController _movement;
         private SimActorBehaviorController _behaviors;
         internal Random BehaviorRandom { get; set; }
+        internal int MovementSeed { get; set; }
+        // 单人用自己的角色，联机按同一个房主职能取参照，避免各端跟着不同的人起跑。
+        internal int MovementHostSlot { get; set; }
         public double SelfJudgementAdvance { get; set; }
         public SimActorBehaviorOptions PlayerBehavior { get; set; } = new SimActorBehaviorOptions();
 

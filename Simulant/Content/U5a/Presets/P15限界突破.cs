@@ -201,7 +201,9 @@ namespace Simulant.Content.U5a.Presets
                 int move = i;
                 // Hawk and the numbered attacks overlap. Use ordinary 6 m/s throughout;
                 // an automatically triggered sprint could enter the next blast too soon.
-                timeline.At(times[i], () => Party[slot].MoveNetworkTo(_plan.MovePoint(number, move), 60),
+                // 为地火与剑冲交错时的锁向和转身额外留出 0.16 秒。
+                timeline.At(times[i], () => Party[slot].MoveNetworkForMechanic(_plan.MovePoint(number, move), 60,
+                    _origin + _plan.MoveDeadline(number, move) - .16),
                     "队友" + number + "号移动" + (i + 1));
             }
         }

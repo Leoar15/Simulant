@@ -32,7 +32,8 @@ namespace Simulant.Content.UltimateRoutes
             // These drills have tightly timed soaks. Do not let optional random
             // idle steps or delayed AI arrivals move a partner out of a tower.
             EntityManager.PlayerBehavior=new SimActorBehaviorOptions {
-                AttackTarget=false, IdleRadius=0, RouteAngleDegrees=0, DelayArrival=false
+                AttackTarget=false, IdleRadius=0, RouteAngleDegrees=0, DelayArrival=false,
+                MovementMode=EntityManager.PlayerBehavior.MovementMode
             };
             _stages=_course.Build(Random);
             _end=_options.End(_stages);

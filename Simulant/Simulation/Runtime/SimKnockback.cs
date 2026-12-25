@@ -84,8 +84,14 @@ namespace Simulant.Simulation.Runtime
                 beforeMovement?.Invoke();
                 foreach (var hit in hits)
                 {
-                    if (!hit.Actor.IsActive || hit.Actor.IsRemoteParticipant)
+                    if (!hit.Actor.IsActive) continue;
+                    if (hit.Actor.IsRemoteParticipant)
+                    {
+                        // 远端只接收真人位置。房主被击退时，不能把传来的强制位移当作主动带队。
+                        if (hit.KnockedBack)
+                            hit.Actor.ForcedMovementUntil = Math.Max(hit.Actor.ForcedMovementUntil, scheduler.ElapsedSeconds + duration);
                         continue;
+                    }
                     if (suspendFor > 0)
                         hit.Actor.SuspendBehavior(suspendFor);
                     if (hit.KnockedBack)

@@ -59,6 +59,12 @@ namespace Simulant.Content.U5a.Presets
         private static readonly uint[] SoakIds = {18537,18536,18535};
         private static readonly uint[] PoolIds = {0x1EA1DF,0x1EA1E0,0x1EA1E1};
         private static readonly int[] FirstSoaker = {5,7,1};
+        // 中途也可能判定剑、冲锋、射线或井。不得只按下一条移动指令推算起跑时间。
+        private static readonly double[] MovementChecks = new[] {ChakramTime,JumpTime,RayTime,CrossTime,35.86}
+            .Concat(RayTicks).Concat(TeaWormholePlan.SoakTimes)
+            .Concat(TeaWormholePlan.SwordTimes.SelectMany(t=>new[]{t-1.32,t-.13,t}))
+            .Concat(TeaWormholePlan.ChargeTimes.SelectMany(t=>new[]{t-.13,t}))
+            .OrderBy(t=>t).ToArray();
         private static readonly Vector2 Park = new Vector2(161,161);
         private static readonly ActionArea ChakramLine = ActionArea.Rectangle(73,6);
         private static readonly ActionArea RayCone = ActionArea.Cone(25.5f,90);
@@ -127,7 +133,9 @@ namespace Simulant.Content.U5a.Presets
                 for(int i=0;i<times.Length;i++)
                 {
                     int move=i;
-                    timeline.At(times[i],()=>Party[slot].MoveNetworkTo(_plan.MovePoint(_numbers[slot],move),60),
+                    double by=MovementChecks.First(t=>t>times[move]);
+                    if(i+1<times.Length) by=Math.Min(by,times[i+1]);
+                    timeline.At(times[i],()=>Party[slot].MoveNetworkForMechanic(_plan.MovePoint(_numbers[slot],move),60,_origin+by),
                         "编号"+_numbers[slot]+"走位"+(i+1));
                 }
             }

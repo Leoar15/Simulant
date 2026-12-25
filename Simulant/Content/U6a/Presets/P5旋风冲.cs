@@ -165,12 +165,12 @@ namespace Simulant.Content.U6a.Presets
             Play(timeline);
         }
 
-        private void MoveBot(int task, Vector2 pos, double arriveIn, double holdFor)
+        private void MoveBot(int task, Vector2 pos, double arriveIn, double holdFor, double maxReaction = double.PositiveInfinity)
         {
             int slot = _partyOrder[task];
             if (slot != PlayerSlot - 1)
                 Party[slot].MoveForMechanic(SimPosition.Ellipse(pos, 0.1f), Scheduler.ElapsedSeconds + arriveIn,
-                    Scheduler.ElapsedSeconds + holdFor, urgent: true);
+                    Scheduler.ElapsedSeconds + holdFor, urgent: true, maxReaction: maxReaction);
         }
 
         private void ResolveDive()

@@ -22,6 +22,7 @@ namespace Simulant.Simulation.Runtime
         internal SimActorBehaviorController BehaviorController { get; set; }
         internal SimActorBehaviorController BossBehaviorController { get; set; }
         internal bool MovementLocked { get; set; }
+        internal double ForcedMovementUntil { get; set; }
         // Only a spawned party member belonging to the current linked attempt may be driven remotely.
         internal bool IsRemoteParticipant { get; set; }
 
@@ -273,21 +274,21 @@ namespace Simulant.Simulation.Runtime
         /// 提交目的范围和目标时间（会话的绝对秒数）；实体自行安排出发、途中停顿与提前到达。
         /// 可用 holdUntil 指定机制结束前保持站位，省略时保持至目标时间。
         /// northHeading 是本机制相对北的场地朝向；接收指令时固定下来，不随其他机制改变。
-        /// 紧急移动立即直达，不绕路、贪刀或等待读条；Vector2 可直接作为零容差点位传入。
+        /// 紧急移动不绕路、贪刀或等待读条。maxReaction 限制额外等待秒数，0 用于必须定时起跑的连续轨迹。
         /// 目标时间仅用于规划和冲刺，赶不上时继续移动；机制是否成功由实际参与情况判定。
         /// gapClose 允许 T 和近战先突进当前 Boss，再前往安全范围；会等待击退等强制移动结束。
         /// </summary>
         public void MoveForMechanic(SimPosition destination, double arriveBy, double? holdUntil = null,
-            bool urgent = false, double northHeading = Math.PI, bool gapClose = false)
-            => MoveForMechanic(destination, arriveBy, holdUntil, urgent, northHeading, gapClose, null);
+            bool urgent = false, double northHeading = Math.PI, bool gapClose = false, double maxReaction = double.PositiveInfinity)
+            => MoveForMechanic(destination, arriveBy, holdUntil, urgent, northHeading, gapClose, null, maxReaction);
 
-        /// <summary>立即出发，依次经过指定的绝对坐标，再前往最终站位。赶时间时仍保留途经点。</summary>
+        /// <summary>依次经过指定的绝对坐标，再前往最终站位。赶时间时仍保留途经点。</summary>
         public void MoveForMechanic(SimPosition destination, IReadOnlyList<Vector2> waypoints, double arriveBy,
-            double? holdUntil = null, double northHeading = Math.PI)
-            => MoveForMechanic(destination, arriveBy, holdUntil, true, northHeading, false, waypoints);
+            double? holdUntil = null, double northHeading = Math.PI, double maxReaction = double.PositiveInfinity)
+            => MoveForMechanic(destination, arriveBy, holdUntil, true, northHeading, false, waypoints, maxReaction);
 
         private void MoveForMechanic(SimPosition destination, double arriveBy, double? holdUntil, bool urgent,
-            double northHeading, bool gapClose, IReadOnlyList<Vector2> waypoints)
+            double northHeading, bool gapClose, IReadOnlyList<Vector2> waypoints, double maxReaction)
         {
             EnsureActive();
 
@@ -295,7 +296,7 @@ namespace Simulant.Simulation.Runtime
                 throw new InvalidOperationException("机制走位只支持本会话生成的网络假玩家。");
 
             BehaviorController.MoveForMechanic(this, destination, arriveBy, holdUntil ?? arriveBy, urgent, northHeading, gapClose,
-                waypoints: waypoints);
+                waypoints: waypoints, maxReaction: maxReaction);
         }
 
         /// <summary>等当前首领可选中后执行职业突进，并保持在实际落点直到指定会话时刻。</summary>
@@ -342,6 +343,7 @@ namespace Simulant.Simulation.Runtime
         internal void ApplyKnockback(float heading, Vector2? center, float distance, float duration)
         {
             EnsureActive();
+            ForcedMovementUntil = Math.Max(ForcedMovementUntil, Manager.Scheduler.ElapsedSeconds + duration);
             _movement.Knockback(this, heading, distance, duration, center);
         }
 
@@ -366,6 +368,15 @@ namespace Simulant.Simulation.Runtime
         {
             BehaviorController?.ManualMove(this);
             _movement.MoveNetworkTo(this, target, speedParam, onArrived);
+        }
+
+        // 三绝等预设有独立的路径、速度和到达回调。只在有余量时推迟起跑，保留原始移动指令。
+        internal void MoveNetworkForMechanic(Vector2 target, byte speedParam, double arriveBy, Action onArrived = null)
+        {
+            if (IsRemoteParticipant) return;
+            if (BehaviorController == null ||
+                !BehaviorController.DeferNetworkMove(this, target, speedParam, arriveBy, onArrived))
+                MoveNetworkTo(target, speedParam, onArrived);
         }
 
         /// <summary>停止本会话的移动，再通过 ActorMove 在当前位置转向，同时更新模型与目标圈。</summary>

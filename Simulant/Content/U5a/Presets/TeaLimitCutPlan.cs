@@ -51,6 +51,7 @@ namespace Simulant.Content.U5a.Presets
         private readonly int startOctant;
         private readonly int firstGroupOctant;
         private readonly double[][] moveTimes = new double[8][];
+        private readonly double[][] moveDeadlines = new double[8][];
         private readonly Vector2[][] movePoints = new Vector2[8][];
 
         internal TeaLimitCutPlan(int startOctant)
@@ -96,6 +97,12 @@ namespace Simulant.Content.U5a.Presets
             return movePoints[number - 1][move];
         }
 
+        internal double MoveDeadline(int number, int move)
+        {
+            CheckNumber(number);
+            return moveDeadlines[number - 1][move];
+        }
+
         internal float BotHeading(int number, int pair)
         {
             CheckNumber(number);
@@ -126,7 +133,10 @@ namespace Simulant.Content.U5a.Presets
         private void BuildRoute(int number)
         {
             var commands = new List<double>();
+            var deadlines = new List<double>();
             var points = new List<Vector2>();
+            int pair = (number - 1) / 2;
+            double face = number % 2 == 1 ? SwordTimes[pair] - 1.16 : ChargeTimes[pair] - .35;
             Vector2 previous = StartPosition(number);
             for (int i = 1; i < SampleTimes.Length; i++)
             {
@@ -135,10 +145,14 @@ namespace Simulant.Content.U5a.Presets
 
                 double depart = i == 1 ? 2.15 : 4 + SampleTimes[i - 1] + .03;
                 commands.Add(depart);
+                // 路线省略了静止点。必须在本次快照前就位，转身也会中止正在进行的移动。
+                double snapshot = 4 + SampleTimes[i];
+                deadlines.Add(depart < face ? Math.Min(snapshot, face) : snapshot);
                 points.Add(next);
                 previous = next;
             }
             moveTimes[number - 1] = commands.ToArray();
+            moveDeadlines[number - 1] = deadlines.ToArray();
             movePoints[number - 1] = points.ToArray();
         }
 

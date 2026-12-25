@@ -413,6 +413,11 @@ namespace Simulant.UI
                     CheckSettings();
                     if (GameMain.Instance.ThrowIfNull().CurrentTerritoryTypeId.Get() != 968)
                         throw new InvalidOperationException("请加载区域 968。");
+                    await round.SyncMovementMode(_ui._host.Configuration.SimulatedParty.MovementMode,
+                        () => !_closed && round == _round && !_ending);
+                    if (_closed || round != _round || _ending) return;
+                    CheckEnvironment();
+                    CheckSettings();
                     var preset = _ui._preset;
                     object snapshot;
                     var support = preset as DsrSupportPreset;
@@ -439,7 +444,7 @@ namespace Simulant.UI
                     }
                     int version;
                     Task<bool> prepared;
-                    Status("第 " + round.Number + " 轮   ·   准备小队，等待全员就绪…");
+                    Status("第 " + round.Number + " 轮   ·   " + MovementLabel(round) + "   ·   等待全员就绪…");
                     lock (_ui._sessionGate)
                     {
                         _ui.StopCurrentSession();
@@ -490,6 +495,10 @@ namespace Simulant.UI
                 }
             }
 
+            private static string MovementLabel(DsrRound round)
+                => round.MovementMode == AiMovementMode.Independent ? "自主判断（等房主先动）" :
+                    round.MovementMode == AiMovementMode.Realistic ? "实战模式" : "教学模式";
+
             private void WatchRound()
             {
                 if (_round == null) return;
@@ -524,7 +533,7 @@ namespace Simulant.UI
                 else if (_round.WaitingForChapter)
                     Status(_round.CourseStatus == null ? "本段完成，等待全员转场…" : "本段完成，等待全员同步进度…");
                 else if (_round.Go)
-                    Status("第 " + _round.Number + " 轮   ·   " + (_round.Seen == _round.Mask ?
+                    Status("第 " + _round.Number + " 轮   ·   " + MovementLabel(_round) + "   ·   " + (_round.Seen == _round.Mask ?
                         (_round.CourseStatus ?? (_ui._preset is DsrSupportPreset?"正在同步走位和减奶技能":"正在同步走位和朝向")) : "等待队友坐标…"));
             }
 

@@ -17,6 +17,7 @@ namespace Simulant.Simulation.Runtime
         {
             public SimActor Actor;
             public SimActorBehaviorOptions Options;
+            public Random Reaction;
             public SimJobActions Actions;
             public Vector2 Anchor;
             public bool Initialized, ManualMovement, InCombat;

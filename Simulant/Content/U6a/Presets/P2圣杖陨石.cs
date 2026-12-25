@@ -70,12 +70,12 @@ namespace Simulant.Content.U6a.Presets
                 Pos=V(middle?P2MeteorPlan.Center:P2MeteorPlan.At(angle,22)),Heading=(float)(-angle*Math.PI/180)
             },a=>{receive(a);ready();});
         }
-        private void Move(int s,Vector2 p,double arrive,double hold,Vector2[] via=null)
+        private void Move(int s,Vector2 p,double arrive,double hold,Vector2[] via=null,double maxReaction=double.PositiveInfinity)
         {
             if(s==PlayerSlot-1) return;
             var dest=SimPosition.Ellipse(p,0.025f);
-            if(via!=null && via.Length>0) Party[s].MoveForMechanic(dest,via,_origin+arrive,_origin+hold);
-            else Party[s].MoveForMechanic(dest,_origin+arrive,_origin+hold,urgent:true);
+            if(via!=null && via.Length>0) Party[s].MoveForMechanic(dest,via,_origin+arrive,_origin+hold,maxReaction:maxReaction);
+            else Party[s].MoveForMechanic(dest,_origin+arrive,_origin+hold,urgent:true,maxReaction:maxReaction);
         }
         protected Vector2 MeteorBase(int s)=>_p.Base(s);
         protected void SetMeteorActorsVisible(bool show)
@@ -113,7 +113,11 @@ namespace Simulant.Content.U6a.Presets
             tl.At(8.642,()=>_fire.ExecuteActionEffect(28590,_fire),"苍穹火刑源");
             tl.At(P2MeteorPlan.FireHit,Fire,"苍穹火刑四圆与月环");
             tl.At(P2MeteorPlan.IceHit,Ice,"四组双人严冬风暴");
-            tl.At(P2MeteorPlan.IceHit+0.03,()=>{for(int s=0;s<8;s++)Move(s,_p.Soak1(s),P2MeteorPlan.FirstHit-0.22,P2MeteorPlan.FirstHit+0.12,_p.FirstRoute(s));},"赶赴首轮塔");
+            // 首塔还有约四秒，但冰圈在 1.9 秒后就会判定自身。预留跑出七米半径的时间。
+            tl.At(P2MeteorPlan.IceHit+0.03,()=>{
+                for(int s=0;s<8;s++)Move(s,_p.Soak1(s),P2MeteorPlan.FirstHit-0.22,
+                    P2MeteorPlan.FirstHit+0.12,_p.FirstRoute(s),maxReaction:.32);
+            },"赶赴首轮塔");
             tl.At(P2MeteorPlan.FirstHit,()=>ResolveTowers(false),"首轮八塔判定");
             tl.At(P2MeteorPlan.FirstHit+0.025,BeginMeteors,"陨石开始移动");
             tl.At(P2MeteorPlan.SecondHit-11,()=>ShowTowers(true),"末轮八方塔读条");
