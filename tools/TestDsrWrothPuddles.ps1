@@ -21,6 +21,26 @@ public static class WrothPuddleChecks
     {
         return source.GetType().GetField(name,F).GetValue(source);
     }
+    static Vector2 Walk(Vector2 from,Vector2 to,double seconds,float speed)
+    {
+        float distance=Vector2.Distance(from,to);
+        float step=(float)Math.Max(0,seconds)*speed;
+        return step>=distance ? to : from+(to-from)*(step/distance);
+    }
+    static void CheckCorner(Vector2[] pools,int side,int end)
+    {
+        // With Nidhogg at the top of the screen, A is right and D is up.
+        var screen=pools.Select(v=>new Vector2((v.Y-100)*end,(v.X-100)*side)).ToArray();
+        Check(screen[0].X<12 && screen[0].Y>17,"Start near the inner X edge and outer Y edge");
+        for(int i=0;i<3;i++){
+            var v=screen[i];
+            Check(v.X>9 && v.Y>9 && v.X<21 && v.Y<21,"First three hits must stay in the same safe corner");
+            if(i>0)Check(v.X>screen[i-1].X && v.Y<screen[i-1].Y,"Move diagonally across the corner");
+        }
+        Check(screen[2].X>16 && screen[2].Y<12,"Third hit must reach the far end of the corner");
+        Check(screen[3].X>10 && screen[3].X<screen[2].X && screen[3].Y>0 && screen[3].Y<4,
+            "Turn out for hit four, then return to center");
+    }
     public static void Run(string dll)
     {
         Assembly a=Assembly.LoadFrom(dll);
@@ -53,16 +73,45 @@ public static class WrothPuddleChecks
             Check(Math.Abs(time("全队带地火"+w)-hits[w]-.03)<.0001,"Movement timing");
             Check(Math.Abs(time("第"+(w+1)+"处地火显现")-hits[w]-.97)<.0001,"Display timing");
         }
-        int count=0;
+        var move=Enumerable.Range(0,4).Select(w=>time("全队带地火"+w)).ToArray();
+        var area=a.GetType("Simulant.Simulation.Geometry.ActionArea",true);
+        var cross=area.GetMethod("Cross",F).Invoke(null,new object[]{44f,6f});
+        var dive=area.GetMethod("Rectangle",F).Invoke(null,new object[]{80f,22f});
+        var contains=area.GetMethod("Contains",F);
+        int count=0,runs=0;
         foreach(int lane in new[]{-1,0,1})
         foreach(int edge in new[]{-1,1})
         foreach(int x in new[]{-1,1})
         foreach(int z in new[]{-1,1})
         foreach(bool wing in new[]{true,false})
+        foreach(bool moogle in new[]{true,false})
         {
             var p=Activator.CreateInstance(plan,F,null,new object[]{new Random(23),lane,edge,x,z,wing},null);
-            plan.GetProperty("Moogle",F).SetValue(p,true,null);
+            plan.GetProperty("Moogle",F).SetValue(p,moogle,null);
             var route=Enumerable.Range(0,5).Select(w=>(Vector2)plan.GetMethod("Route",F).Invoke(p,new object[]{w})).ToArray();
+            var orbs=(Vector2[,])Field(p,"Orb");
+            var white=plan.GetProperty("White",F).GetValue(p,null);
+            var heading=plan.GetProperty("WhiteHeading",F).GetValue(p,null);
+            foreach(float speed in new[]{6f,7.8f})
+            foreach(double delay in new[]{0,.2,.4})
+            for(int slot=0;slot<8;slot++){
+                var points=route.Select(v=>(Vector2)plan.GetMethod("Cluster",F).Invoke(p,new object[]{v,slot})).ToArray();
+                Func<double,Vector2> at=t=>{
+                    var pos=points[0];
+                    for(int w=0;w<4 && move[w]<t;w++){
+                        double until=w==3 ? t : Math.Min(t,move[w+1]);
+                        pos=Walk(pos,points[w+1],until-move[w]-delay,speed);
+                    }
+                    return pos;
+                };
+                Check(!(bool)contains.Invoke(dive,new object[]{at(time("圣力俯冲")),white,heading}),"Clipped by dive");
+                for(int w=0;w<3;w++){
+                    var pos=at(time("第"+(w+1)+"批十字爆炸"));
+                    for(int j=0;j<3;j++)
+                        Check(!(bool)contains.Invoke(cross,new object[]{pos,orbs[w,j],0f}),"Clipped by cross wave "+(w+1));
+                }
+                runs++;
+            }
             for(int seed=0;seed<8;seed++){
                 for(int w=0;w<4;w++){
                     target[w]=(seed+3*w)%8;
@@ -79,13 +128,10 @@ public static class WrothPuddleChecks
                         "Puddle must use the frozen hit center, even on failure");
                     count++;
                 }
-                var first=pools[1]-pools[0];
-                var second=pools[2]-pools[1];
-                Check(first.Y*second.Y<0 && Vector2.Dot(first,second)<0 && first.X*second.X>0,"Lost V turn");
-                Check(Vector2.Distance(pools[3],new Vector2(100,100))>10,"Fourth pool entered center");
+                CheckCorner(pools,lane<0?1:-1,-z);
             }
         }
-        Console.WriteLine("PASS {0} frozen hit centers, 48 mirrored layouts, all targets, failed stacks and delayed visuals.",count);
+        Console.WriteLine("PASS {0} frozen hit centers, {1} movement checks, 48 mirrored layouts, both guides, all targets, failed stacks and delayed visuals.",count,runs);
     }
 }
 '@

@@ -29,16 +29,19 @@ namespace Simulant.Content.U6a.Presets
         internal Vector2 White=>C+new Vector2(LaneX*11,SourceEnd*34);
         internal float WhiteHeading=>SourceEnd<0?0:(float)Math.PI;
         internal Vector2 Side=>C+new Vector2(StartX*18,0);
+        // 黑龙在画面上方时，横轴沿地图南北，纵轴沿东西。距离从场心算起，按起跑角镜像。
+        private Vector2 CornerPoint(float horizontal,float vertical)
+            => C+new Vector2(StartX*vertical,StartZ*horizontal);
+
         internal Vector2 Route(int stage)
         {
-            // V 字前三处落点：场边起跑、向底边转折、斜切回内侧。第三次分摊后回中。
-            if (Moogle && stage == 0) return C + new Vector2(StartX * 19, StartZ * 13);
-            if (Moogle && stage == 1) return C + new Vector2(StartX * 13.6f, StartZ * 18);
+            // 前三下斜穿同一安全角。第一批十字在第三下后 0.106 秒结算，两轴都要留在 9 米以外。
+            // 第四下折出角落，纵向进 4 米内避开第二批十字，横向仍给回中留路。
             switch(stage){
-                case 0:return C+new Vector2(StartX*19,StartZ*19);
-                case 1:return C+new Vector2(StartX*13,StartZ*18);
-                case 2:return C+new Vector2(StartX*10.8f,StartZ*11.6f);
-                case 3:return C+new Vector2(StartX*3.1f,StartZ*11.45f);
+                case 0:return CornerPoint(10.5f,18.5f);
+                case 1:return CornerPoint(14.5f,14.25f);
+                case 2:return CornerPoint(17.75f,10.25f);
+                case 3:return CornerPoint(14.75f,2.75f);
                 default:return C+new Vector2(0,-StartZ*2.1f);
             }
         }

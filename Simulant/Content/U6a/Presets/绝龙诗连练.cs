@@ -18,7 +18,7 @@ namespace Simulant.Content.U6a.Presets
     {
         public override PhaseData Phase => U6a.P1;
         public override string Name => "绝龙诗 P1–P6 重点机制连练";
-        protected override string MoogleDescription => "P1 用门神标点，从 P2 起用 4A1 标点。P2 陨石整组换位，P4 用 KK 式，P5 死刻横排。P6 双龙连续练两轮冰火线、四次传毒、死亡顿悟、圣翼、V 字邪念与俯冲，直至转场。失误标叉后继续。";
+        protected override string MoogleDescription => "P1 用门神标点，从 P2 起用 4A1 标点。P2 陨石整组换位，P4 用 KK 式，P5 死刻横排。P6 双龙连续练两轮冰火线、四次传毒、死亡顿悟、圣翼、邪念之炎与俯冲，直至转场。邪念前三下留在安全角，第四下出角。失误标叉后继续。";
         public override string Description => "本人和七名模拟队员共用一支小队，进入下一项前提示五秒。失误时为对应队员标红叉，继续当前机制和后续阶段，结束时汇总全队与本人失误。可从任一阶段开始，也可只练该阶段。P1 门神至纯洁心灵、P2 雷枪与圣杖、P3 尼德霍格、P4 龙眼与回溯救援、P5 一运与死刻、P6 两轮圣翼与邪念之炎。省略未覆盖的机制及过场，不考实际输出和治疗量。";
         public override Type SimLogicType => typeof(绝龙诗连练逻辑);
         public override List<SimOptionBase> Options { get; } = new List<SimOptionBase>

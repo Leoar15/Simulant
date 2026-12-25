@@ -19,8 +19,9 @@ namespace Simulant.Content.U6a.Presets
     {
         public override PhaseData Phase=>U6a.P6;
         public override string Name=>"P6 邪念之炎全程（火球、四次轮回、翼尾散摊）";
-        protected override string MoogleDescription => "前三次死亡轮回按 V 字带地火，第三次后向场心移动。每次分摊命中时锁定地火，看到火圈前就可以动。" + FlameInstructions;
-        public override string Description=>"白龙在北或南，按俯冲选东西侧，再去远离第二批球的角。八人连续分摊死亡轮回并带走四处地火，走过三批十字，最后西散东摊。龙尾取远离地火的一侧。练习将连续踩同一处地火 2.3 秒算作失误；不模拟减伤、治疗或后续传毒。";
+        internal const string RouteHint = "以黑龙为画面上方，横向靠场中、纵向靠场边起跑。前三下在同一安全角内斜跑，第四下出角分摊，再回中。";
+        protected override string MoogleDescription => RouteHint + "每次分摊命中时锁定地火，看到火圈前就可以动。" + FlameInstructions;
+        public override string Description=>"白龙在北或南，按俯冲选东西侧，再去远离第二批球的角。" + RouteHint + "最后西散东摊，龙尾取远离地火的一侧。连续踩同一处地火 2.3 秒算作失误。此练习省略减伤、治疗和后续传毒。";
         public override Type SimLogicType=>typeof(P6邪念之炎全程Logic);
         public override List<SimOptionBase> Options{get;}=new List<SimOptionBase>{
             GuideOption(),
@@ -127,8 +128,7 @@ namespace Simulant.Content.U6a.Presets
             }
             tl.At(P6WrothPlan.Spawn[1]+.03,()=>{
                 Group(_p.Route(0),P6WrothPlan.Stack[0]-.3);
-                if(Guidance==1)GameChat.SendEcho("［邪念］到"+(_p.StartX<0?"西":"东")+(_p.StartZ<0?"北":"南")+"角集合。"+
-                    (UseMoogleGuide ? "按 V 字带地火，第三次分摊后回中。" : "先沿场边横移，再切向场心。"));
+                if(Guidance==1)GameChat.SendEcho("［邪念］到"+(_p.StartX<0?"西":"东")+(_p.StartZ<0?"北":"南")+"角集合。"+P6邪念之炎全程.RouteHint);
             },"读第二批火球，整队选角");
             tl.At(P6WrothPlan.Stack[0]-8,()=>_black.Cast(27974,target:Party[_target[0]],castTime:8,executeOnFinish:false),"死亡轮回读条");
             tl.At(P6WrothPlan.Dive-5,()=>_white.Cast(27967,target:_white,omenHeading:_p.WhiteHeading,castTime:5,executeOnFinish:false),"圣力俯冲读条");
