@@ -19,7 +19,7 @@ namespace Simulant.Content.U6a.Presets
     {
         public override PhaseData Phase=>U6a.P6;
         public override string Name=>"P6 邪念之炎全程（火球、四次轮回、翼尾散摊）";
-        protected override string MoogleDescription => "三批十字火期间按 V 形带四次死亡轮回。" + FlameInstructions;
+        protected override string MoogleDescription => "前三次死亡轮回按 V 字带地火，第三次后向场心移动。每次分摊命中时锁定地火，看到火圈前就可以动。" + FlameInstructions;
         public override string Description=>"白龙在北或南，按俯冲选东西侧，再去远离第二批球的角。八人连续分摊死亡轮回并带走四处地火，走过三批十字，最后西散东摊。龙尾取远离地火的一侧。练习将连续踩同一处地火 2.3 秒算作失误；不模拟减伤、治疗或后续传毒。";
         public override Type SimLogicType=>typeof(P6邪念之炎全程Logic);
         public override List<SimOptionBase> Options{get;}=new List<SimOptionBase>{
@@ -192,13 +192,25 @@ namespace Simulant.Content.U6a.Presets
         }
         private void Dive()=>EntityManager.RunMechanic(new AreaMechanic("圣力俯冲",ActionArea.Rectangle(80,22),_p.White){
             FailureSeverity=MechanicFailureSeverity.Warning,Failed=PracticeAreaFailure("圣力俯冲"),Heading=_p.WhiteHeading,MaxPlayers=0,Visual=r=>_white.ExecuteActionEffect(27967,_white,_p.WhiteHeading,hitTargets:r.HitActors)});
-        private void Stack(int w)=>EntityManager.RunMechanic(new AreaMechanic("第"+(w+1)+"次死亡轮回",ActionArea.Circle(6),_target[w]){
-            FailureSeverity=MechanicFailureSeverity.Warning,Failed=PracticeAreaFailure("第"+(w+1)+"次死亡轮回",Enumerable.Range(0,8).ToArray()),RequiredPlayers=8,Visual=r=>_black.ExecuteActionEffect(w==0?27974u:27975u,Party[_target[w]],hitTargets:r.HitActors)});
+        private void Stack(int w)=>EntityManager.RunMechanic(LockStack(w,PartySnapshot.Capture(Party)));
+
+        private AreaMechanic LockStack(int w,PartySnapshot snapshot)
+        {
+            // 队伍在命中后 0.03 秒就动身。分摊和地火共用命中帧，显现时不再追踪点名者。
+            int target=_target[w];
+            string name="第"+(w+1)+"次死亡轮回";
+            _firepos[w]=snapshot.Get(target).Position;
+            return new AreaMechanic(name,ActionArea.Circle(6),_firepos[w]){
+                LockedSnapshot=snapshot,RequiredPlayers=8,FailureSeverity=MechanicFailureSeverity.Warning,
+                Failed=PracticeAreaFailure(name,Enumerable.Range(0,8).ToArray()),
+                Visual=r=>_black.ExecuteActionEffect(w==0?27974u:27975u,Party[target],hitTargets:r.HitActors)
+            };
+        }
         private void Drop(int w)
         {
-            _placed[w]=true; _firepos[w]=Party[_target[w]].JudgementPosition;
             _fires[w]=EntityManager.SpawnEObj((ushort)w,0x1EB683,V(_firepos[w]));
             _fires[w]?.SetSharedTimelineState(1);
+            _placed[w]=true;
         }
         private void Observe()
         {

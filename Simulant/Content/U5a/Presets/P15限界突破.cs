@@ -68,6 +68,8 @@ namespace Simulant.Content.U5a.Presets
         private Vector2 _chargeEndpoint;
         private double _origin;
         private int _groupMistakes, _personalMistakes;
+        internal int GroupMistakes => _groupMistakes;
+        internal int PersonalMistakes => _personalMistakes;
         private int[] _outsideArena = Array.Empty<int>();
         private int MySlot => PlayerSlot - 1;
         private int MyMark => _numbers[MySlot];
