@@ -78,6 +78,9 @@ namespace Simulant.Content.U7a.Presets
                 {
                     for (var group = 0; group < 2; group++)
                         _fight.ShowDarkWaterStackMarker(_plan.Target(round, group));
+                    if (_fight.EntityManager.BlindPractice)
+                        _fight.BlindCue($"［黑暗狂水］第 {round + 1} 轮分摊　" +
+                            _fight.CueRoles(new[] { _plan.Target(round, 0), _plan.Target(round, 1) }));
                 }, _ => "延迟水分摊标记");
                 timeline.At(8.05, () => _fight.Oracle.Cast(ActionId.启示_读条, target: _fight.Oracle), "启示读条");
                 timeline.At(8.42, SpawnLights, "生成启示地火光点");

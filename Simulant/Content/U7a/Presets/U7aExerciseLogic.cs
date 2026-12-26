@@ -336,6 +336,21 @@ namespace Simulant.Content.U7a.Presets
 
         protected void Icon(int slot, uint icon) => Party[slot].ActorControl(ActorControlCategory.TargetIcon, icon, Party[slot].Id);
 
+        // 点名按职能顺序列出，不暴露脚本内部的解法优先级。环链只报本人的两端。
+        protected string CueRole(int slot) => slot == Self ? Roles[slot] + "（你）" : Roles[slot];
+
+        protected string CueRoles(IEnumerable<int> slots)
+            => string.Join("、", slots.OrderBy(slot => slot).Select(CueRole));
+
+        protected string PersonalChain(int[] cycle)
+        {
+            int index = Array.IndexOf(cycle, Self);
+            if (index < 0) return "你无连线";
+            int previous = cycle[(index + cycle.Length - 1) % cycle.Length];
+            int next = cycle[(index + 1) % cycle.Length];
+            return $"你连着 {Roles[previous]} 和 {Roles[next]}";
+        }
+
         protected void ApplyDelayedDarkWater(int slot, float duration, float markerDuration)
         {
             Status(slot, StatusId.延迟咏唱黑暗狂水, duration);

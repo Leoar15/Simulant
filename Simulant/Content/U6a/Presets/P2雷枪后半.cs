@@ -62,7 +62,13 @@ namespace Simulant.Content.U6a.Presets
                 var role=P2StrengthPlan.Roles;
                 if(Guidance!=0 && !EntityManager.BlindPractice)GameChat.SendEcho("［雷枪后半］以骑神为北。蓝标西、南、东："+string.Join("、",_sec.Blue.Select(i=>role[i]))+"。其他三人去北。"+
                     (UseMoogleGuide ? "双坦截线后交叉拉到骑神脚下两侧，无标按预站位分左中右塔。" : "双坦各截同侧盾线，再拉到骑神脚下两侧。"));
-                if(Guidance==0 || EntityManager.BlindPractice)GameChat.SendEcho("［雷枪后半］蓝标出现，读骑神和双盾骑的方位。");
+                if(EntityManager.BlindPractice)
+                {
+                    int blue=Array.IndexOf(_sec.Blue,PlayerSlot-1);
+                    int white=Array.IndexOf(_sec.White,PlayerSlot-1);
+                    BlindCue("［雷枪］"+(blue>=0?"蓝标 · 第 "+(blue+1)+" 人":white>=0?"无标 · 第 "+(white+1)+" 人":"无标 · 坦克"));
+                }
+                else if(Guidance==0)GameChat.SendEcho("［雷枪后半］蓝标出现，读骑神和双盾骑的方位。");
                 if(Guidance!=0 && !EntityManager.BlindPractice && PlayerSlot>2) {
                     int si=PlayerSlot-1,j=Array.IndexOf(_sec.Blue,si);
                     GameChat.SendEcho("［本人］"+(j>=0?new[]{"西","南","东"}[j]+"侧蓝标，之后入同侧塔。":"先北侧五人分摊，之后入"+new[]{"西北","北","东北"}[Array.IndexOf(_sec.White,si)]+"塔。"));
@@ -94,7 +100,11 @@ namespace Simulant.Content.U6a.Presets
                 for(int s=2;s<8;s++){var p=_sec.Tower(s);var a=_towers[s-2];a.ActorSetPos(V(p),0);a.Cast(25567,omenPosition:V(p),castTime:10.7f,executeOnFinish:false);}
             },"显示六座信仰塔");
             t.At(27.346,()=>_boss.Cast(25550,target:Party[_sec.StackTarget],castTime:4.4f),"邪龙魔炎读条");
-            t.At(28.05,()=>{for(int i=0;i<2;i++){_holders[i]=_sec.Initial[i];_shields[i].TetherTo(Party[_holders[i]],84);} },"盾骑连向两名无标队员");
+            t.At(28.05,()=>{
+                for(int i=0;i<2;i++){_holders[i]=_sec.Initial[i];_shields[i].TetherTo(Party[_holders[i]],84);}
+                if(PlayerSlot<=2 || _holders.Contains(PlayerSlot-1))
+                    BlindCue("［盾骑连线］"+P2StrengthPlan.Roles[_holders[0]]+"、"+P2StrengthPlan.Roles[_holders[1]]);
+            },"盾骑连向两名无标队员");
             t.Repeat(28.07,.10,51,_=>PollShield(),"实际走位截线");
             t.At(DsrStrengthSecond.Portal,()=>{var p=Positions();for(int j=0;j<8;j++){var h=_sec.PortalAt(j);var hit=Enumerable.Range(0,8).Where(i=>DsrStrengthSecond.Within(p[i],h,9)).ToArray();
                 _helper[j].ExecuteActionEffectAt(25564,V(h),0,hitTargets:hit.Select(i=>Party[i]));if(hit.Length>0)ReportPracticeMistake(hit,"空间破碎："+string.Join("、",hit.Select(i=>P2StrengthPlan.Roles[i]))+"未避开。");}},"八处空间破碎结算");
@@ -154,6 +164,7 @@ namespace Simulant.Content.U6a.Presets
                     int side=UseMoogleGuide ? 1-i : i;
                     Go(tank,_sec.Stand(side),DsrStrengthSecond.Portal-.19,DsrStrengthSecond.Rage+6.4);
                     if(tank==PlayerSlot-1)GuideEcho("［雷枪］已接盾线，去骑神脚下"+(side==0?"左":"右")+"侧与无标组分摊。");
+                    if(tank==PlayerSlot-1)BlindCue("［雷枪］你已接盾线");
                 }else { int pursuer=_holders[1-i]==i?1-i:i; if(pursuer==PlayerSlot-1)continue;
                     var goal=_sec.Intercept(i,end);
                     if(Vector2.DistanceSquared(goal,_lastGoal[i])>.36f){_lastGoal[i]=goal;Go(pursuer,goal,Math.Min(now+.45,DsrStrengthSecond.Shield),DsrStrengthSecond.Shield);}

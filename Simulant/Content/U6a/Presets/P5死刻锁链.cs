@@ -203,7 +203,12 @@ namespace Simulant.Content.U6a.Presets
                 Actor(t).ActorControl(ActorControlCategory.TargetIcon, DothPlan.Icon(t,_mirror), Actor(t).Id);
                 MoveBot(t, FinalSpot(t,3.3f), 3.3, 5.4);
             }
-            if (ShowDirection == 0 || EntityManager.BlindPractice) return;
+            if (EntityManager.BlindPractice)
+            {
+                BlindCue(DsrBlindIdentity.Chain(_slots,PlayerSlot-1,_mirror));
+                return;
+            }
+            if (ShowDirection == 0) return;
             int mine = Array.IndexOf(_slots, PlayerSlot - 1);
             GameChat.SendEcho("［死刻］" + (DothPlan.Doomed(mine) ? "你有死宣。 " : "你无死宣。 ") +
                 "本次负责" + (UseMoogleGuide ? MoogleCompass : Compass)[mine] + "方（相对北）；靠场心对准落点。");

@@ -183,6 +183,7 @@ namespace Simulant.Content.U6a.Presets
                     int s=P1HeartPlan.WingPair(w,UseMoogleGuide)[j];
                     var point=P1HeartPlan.WingBait(j,UseMoogleGuide);
                     MoveBot(s,point,2.15,9);
+                    if(s==Me)BlindCue("［光翼闪］第 "+(w+1)+" 组");
                     if(s==Me && ShowHints)Say("第 "+(w+1)+" 组靠近沙里贝尔，站他南侧偏"+(point.X<P4RewindPlan.Caster.X?"西":"东")+"。");
                 }},"第"+(w+1)+"组引导");
                 At(wing,()=>HeartWing(w),"双光翼"+(w+1));
@@ -236,6 +237,7 @@ namespace Simulant.Content.U6a.Presets
                 int s=slots[j],index=Array.IndexOf(expected,s);_wingSeen[s]=true;
                 Party[s].SetStatus((ushort)2661,(float)(P1HeartPlan.Marks[w]-2.5-P1HeartPlan.Wings[w]),source:_mage);
                 Party[s].SetStatus((ushort)0x8E6,18,source:_mage);
+                if(s==Me)BlindCue("［光翼闪］你获得刻印");
                 MoveBot(s,P1HeartPlan.WingDrop(w,index<0?j:index,UseMoogleGuide),3.4,6);
                 if(s==Me && ShowHints)Say(UseMoogleGuide ? "刻印："+P1HeartPlan.MoogleDropHint(w)+"，锁定后回人群。" :
                     "将刻印带到牢狱"+(index==0?"西":"东")+"侧，等落点锁定再回集合处。");

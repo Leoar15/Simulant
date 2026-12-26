@@ -296,6 +296,9 @@ namespace Simulant.Content.U7a.Presets
                 _shownTether = -1;
                 _trackingWing = wave;
                 RefreshTether(wave);
+                // 距离判定每 0.12 秒刷新一次，只在换翼时报属性，避免把临时目标当作最终点名。
+                if (_fight.EntityManager.BlindPractice)
+                    _fight.BlindCue($"［孤翼］第 {wave + 1} 翼　{(_plan.Dark(wave) ? "暗" : "光")}");
             }
 
             private void RefreshTether(int wave)
@@ -330,6 +333,8 @@ namespace Simulant.Content.U7a.Presets
                 _tetherTargets[wave] = FindTetherTarget(snapshot, wave, target);
                 ShowTether(wave, _tetherTargets[wave]);
                 _trackingWing = -1;
+                if (_fight.EntityManager.BlindPractice)
+                    _fight.BlindCue($"［孤翼］第 {wave + 1} 翼锁定　扇形 {_fight.CueRole(target)}　连线 {_fight.CueRole(_tetherTargets[wave])}", banner: false);
                 var expected = TankForWing(wave);
                 var dark = _plan.Dark(wave);
                 var action = dark ? ActionId.光与暗的孤翼_暗扇形 : ActionId.光与暗的孤翼_光扇形;

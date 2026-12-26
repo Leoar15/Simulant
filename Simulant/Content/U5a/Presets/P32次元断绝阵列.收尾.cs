@@ -96,7 +96,10 @@ namespace Simulant.Content.U5a.Presets
                     var actor = Party[slot];
                     actor.ActorControl(ActorControlCategory.TargetIcon, 65, actor.Id);
                 }
-                if (ShowGuidance)
+                // 盲练时看不到另一个人的计数标，保留两名点名者供玩家自己判断顺位。
+                if (EntityManager.BlindPractice)
+                    Speak("计数点名　D"+(Math.Min(_firstCount,_secondCount)-3)+"、D"+(Math.Max(_firstCount,_secondCount)-3));
+                else if (ShowGuidance)
                     Speak("先分摊。计数时双坦带低顺位标去北，双奶带高顺位标去南，无标 DPS 留在东西。点名 D" +
                         (Math.Min(_firstCount,_secondCount)-3) + "、D" + (Math.Max(_firstCount,_secondCount)-3) + "。");
             }, "导弹齐发");

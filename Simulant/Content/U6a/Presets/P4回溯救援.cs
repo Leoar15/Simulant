@@ -97,6 +97,7 @@ namespace Simulant.Content.U6a.Presets
                 int w=k;double wing=P4RewindPlan.Wings[w],mark=P4RewindPlan.Marks[w];
                 t.At(wing-2.15,()=>{
                     var pair=P1HeartPlan.WingPair(w,UseMoogleGuide);
+                    if(pair.Contains(PlayerSlot-1))BlindCue("［光翼闪］第 "+(w+1)+" 组");
                     if(UseMoogleGuide && !EntityManager.BlindPractice && pair.Contains(PlayerSlot-1))
                         Speak("轮到你引导光翼闪。刻印落点为"+P1HeartPlan.MoogleDropHint(w)+"。");
                     for(int j=0;j<2;j++)Move(pair[j],P1HeartPlan.WingBait(j,UseMoogleGuide),1.8);
@@ -163,6 +164,7 @@ namespace Simulant.Content.U6a.Presets
                 if(struck.Any(i=>i!=slot))issues.Add(Names[slot]+"卷入其他队员");
             }
             foreach(int i in all){_wingHit[i]=true;Party[i].SetStatus((ushort)2661,5.4f,source:_caster);Party[i].SetStatus((ushort)0x8E6,30,source:_caster);}
+            if(all.Contains(PlayerSlot-1))BlindCue("［光翼闪］你获得刻印");
             for(int j=0;j<2;j++){
                 int slot=targets[j],side=Array.IndexOf(pair,slot);
                 Move(slot,P1HeartPlan.WingDrop(w,side<0?j:side,UseMoogleGuide),2);

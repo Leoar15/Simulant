@@ -99,6 +99,12 @@ namespace Simulant.Content.U6a.Presets
             var second = Party.IndexOf(tankOrder.ElementAtOrDefault(1));
             var closest = snapshot.Nearest(Center)?.Slot ?? expectedBait;
             var targets = new[] { first < 0 ? expectedTank : first, second < 0 ? 1 - expectedTank : second, closest };
+            if (EntityManager.BlindPractice)
+            {
+                var mine = new[] { "一仇暗刀", "二仇光刀", "最近引导" };
+                var hits = Enumerable.Range(0, targets.Length).Where(i => targets[i] == _self).Select(i => mine[i]).ToArray();
+                if (hits.Length != 0) BlindCue("［三剑一体］你被选为" + string.Join("、", hits), banner:false);
+            }
             var expected = new[] { expectedTank, 1 - expectedTank, expectedBait };
             var actions = new[] { ActionId.三剑一体_一仇暗刀, ActionId.三剑一体_二仇光刀, ActionId.三剑一体_最近引导 };
             Resolve(targets.Select((target, index) =>

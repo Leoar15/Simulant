@@ -161,7 +161,8 @@ namespace Simulant.Content.U6a.Presets
             int me=PlayerSlot-1;
             string axis=_p.Sector[marked[0]]%2==0 ? "南北" : "东西";
             var targets="［圣杖陨石］红标 "+string.Join("、",marked.Select(s=>P2MeteorPlan.Roles[s]));
-            GuideEcho(targets+"，"+axis+"起跑。"+
+            if(EntityManager.BlindPractice)BlindCue(targets+(_p.Marked[me]?" · 你有红标":" · 你无标"));
+            else GuideEcho(targets+"，"+axis+"起跑。"+
                 (UseMoogleGuide ? "整组换位，BD 双标不换。踩塔按陨石、输出、坦奶优先。" : "每个正点一坦奶一输出。"),targets);
             if(Guidance==1 && !EntityManager.BlindPractice)
             {

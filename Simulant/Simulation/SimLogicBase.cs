@@ -1,6 +1,8 @@
 ﻿using Simulant.ACT;
 using Simulant.Core;
 using Simulant.Core.Entity;
+using Simulant.Game;
+using Simulant.Game.FFCS.Client.System.Framework;
 using Simulant.Simulation.Runtime;
 using Simulant.Simulation.Mechanics;
 using Simulant.Simulation.Timeline;
@@ -40,6 +42,30 @@ namespace Simulant.Simulation
         // 同一时间轴嵌入单练片段时，共用外层练习的失误计数和反馈。
         internal SimLogicBase PracticeOwner { get; set; }
         private Dictionary<string, int[]> _practiceOccupants;
+
+        // 只补回已发生的点名、状态或首领动作。不能通过盲练提示给出下一步走位。
+        internal void BlindCue(string text, bool banner = true)
+        {
+            if (EntityManager?.BlindPractice != true || string.IsNullOrEmpty(text)) return;
+            var scheduler = Scheduler;
+            var session = Session;
+            bool Active() => scheduler != null && session?.IsCurrentAttempt(scheduler) == true && !session.Result.HasValue;
+            if (!Active()) return;
+            if (banner)
+            {
+                try
+                {
+                    GameInterop.Connection.RunInFrame(() =>
+                    {
+                        if (Active()) Framework.Instance.UIModule.ShowWideText(text);
+                    });
+                }
+                catch (Exception error) { _host.LogWarning("盲练横幅显示失败：" + error.Message); }
+            }
+            if (!Active()) return;
+            try { GameChat.SendEcho(text); }
+            catch (Exception error) { _host.LogWarning("盲练提示发送失败：" + error.Message); }
+        }
 
         internal void ReportPracticeMistake(IEnumerable<int> offendingSlots, string message)
         {
@@ -443,7 +469,10 @@ namespace Simulant.Simulation
                 Party.AddRange(members);
 
                 if (members.Length > 1)
+                {
                     EntityManager.ShowParty(_host.PartyService);
+                    BlindCue("［盲练］你的职能是 " + partyNames[myPartyIdx - 1], banner: false);
+                }
 
                 _preparingParty = false;
                 if (Session.LinkedRound == null)

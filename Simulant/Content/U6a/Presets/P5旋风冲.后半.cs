@@ -78,6 +78,11 @@ namespace Simulant.Content.U6a.Presets
         private void AddTail(SimTimeline tl)
         {
             tl.At(WrathTailPlan.ThunderMark,()=>{
+                int mine=Array.IndexOf(_partyOrder,PlayerSlot-1);
+                if(_tail.IsThunder(mine)){
+                    int other=mine==_tail.ThunderA?_tail.ThunderB:_tail.ThunderA;
+                    BlindCue("［雷光链］你被点名 · 同组 "+Slots[_partyOrder[other]]);
+                }
                 if(UseMoogleGuide){
                     int left=_tail.Side==1?_tail.ThunderA:_tail.ThunderB;
                     int right=_tail.Side==1?_tail.ThunderB:_tail.ThunderA;
@@ -91,10 +96,16 @@ namespace Simulant.Content.U6a.Presets
             tl.At(5.56,()=>{
                 _tailWarrior.Pos=Warrior;_tailWarrior.FaceNetwork(Bearing(Center-Warrior));
                 _tailMage.Pos=FromWarrior(new Vector2(0,9));_tailMage.FaceNetwork(Bearing(Center-_tailMage.Pos));
+                if(EntityManager.BlindPractice){
+                    int axe=(_rotation+(_tail.Side==1?0:2))%4;
+                    BlindCue("［风枪］斧骑在地图"+MapSides[axe]+"侧，法骑在"+MapSides[(axe+2)%4]+"侧",banner:false);
+                }
             },"斧骑和法骑南北现身");
             tl.At(7.05,()=>{
                 _tailKing.Pos=Center;var green=TailActor(_tail.Green);
                 green.ActorControl(ActorControlCategory.TargetIcon,0x14,green.Id);
+                var cue=DsrBlindIdentity.Green(_partyOrder,PlayerSlot-1,_tail.Green);
+                if(cue!=null)BlindCue(cue+(_tail.IsThunder(Array.IndexOf(_partyOrder,PlayerSlot-1))?" · 雷光链":""));
                 GuideEcho("［一运后半］绿标去法骑身后场边引双龙；枪线与蓝点沿西侧展开，另外四人沿东侧。八人扇形后再动。"+
                     (_partyOrder[_tail.Green]==PlayerSlot-1?"你是绿标。":""));
             },"绿标俯冲点名");
@@ -169,6 +180,7 @@ namespace Simulant.Content.U6a.Presets
         private void CapturePyre(int k)
         {
             var p=_pyreCenter[k]=Sample(_tail.Pyre);
+            if(k==0 && _partyOrder[_tail.Pyre]==PlayerSlot-1)BlindCue("［风枪］圣坛核爆点名");
             Dummy(new Vector3(p,0),0,a=>{_pyreCaster[k]=a;a.Cast(0x63E5u,target:a,omenPosition:new Vector3(p,0),castTime:3.7f,executeOnFinish:false);});
         }
         private void Erupt(int k)
@@ -181,6 +193,7 @@ namespace Simulant.Content.U6a.Presets
         private void LiquidHeaven(int k)
         {
             var p=_liquidCenter[k]=Sample(_tail.LiquidTask);
+            if(k==0 && _partyOrder[_tail.LiquidTask]==PlayerSlot-1)BlindCue("［风枪］苍天火液点名");
             var hit=Enumerable.Range(0,8).Where(t=>WrathTailPlan.InCircle(Sample(t),p,6)).ToArray();
             _dragon.ExecuteActionEffectAt(0x6B91u,new Vector3(p,0),0,hitTargets:hit.Select(TailActor),packetTargetCapacity:8);
             FailSlots(hit.Where(t=>t!=_tail.LiquidTask).Select(t=>_partyOrder[t]),"被队友的苍天火液波及");

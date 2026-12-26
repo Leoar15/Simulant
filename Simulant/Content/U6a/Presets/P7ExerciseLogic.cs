@@ -266,8 +266,11 @@ namespace Simulant.Content.U6a.Presets
         {
             var action = ice ? ActionId.阿斯卡隆之冰 : ActionId.阿斯卡隆之焰;
             var heading = Heading(front);
-            timeline.At(at, () => Boss.SetStatus(StatusId.冰火武器特效, 0, ice ? (ushort)0x12B : (ushort)0x12A, Boss),
-                "龙威骑神武器亮起冰火特效");
+            timeline.At(at, () =>
+            {
+                Boss.SetStatus(StatusId.冰火武器特效, 0, ice ? (ushort)0x12B : (ushort)0x12A, Boss);
+                BlindCue(ice ? "［龙威骑神］武器附冰" : "［龙威骑神］武器附火");
+            }, "龙威骑神武器亮起冰火特效");
             timeline.At(hit - 0.04, () => Boss.RemoveStatus(StatusId.冰火武器特效), "移除武器冰火特效");
             timeline.At(hit, () => Resolve(new[]
             {

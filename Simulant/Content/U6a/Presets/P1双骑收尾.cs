@@ -29,6 +29,7 @@ namespace Simulant.Content.U6a.Presets
                 _axe.Cast(outwards?25307u:25306u,target:_axe,castTime:5,executeOnFinish:false);
                 for(int slot=0;slot<8;slot++) MoveBot(slot,Point(slot,outwards?8.5f:3f),4,6);
                 if(ShowHints) Say(outwards?"全维空间，出 6 米。":"无维空间，进 6 米。");
+                BlindCue(outwards?"［斧骑］全维空间":"［斧骑］无维空间");
             },"双骑随机钢铁月环读条");
             timeline.At(98.17,()=>Effect(_sword,25300u,_sword,0,Enumerable.Range(0,8)),"双骑第三次至圣");
             timeline.At(100.18,()=>{

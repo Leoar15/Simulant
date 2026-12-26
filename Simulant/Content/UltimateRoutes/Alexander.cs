@@ -303,6 +303,7 @@ namespace Simulant.Content.UltimateRoutes
             int ice=rng.Next(2);
             var missiles=s.Hit(284.4-P2,"导弹齐发",18509,hint:Role(ice)+" 引冰。"+
                 (swap ? "双三连同侧，近战交换" : "三连左右各一，保持原侧"),cast:3);
+            missiles.Cue("三连点名 "+Role(marked[0])+"、"+Role(marked[1]));
             missiles.Mark(ice,67).Guide(ice,"冰圈靠北，冻住水柱","冰圈");
             foreach (int i in marked) missiles.Mark(i,65).Tell(i,"三连点名");
             var ground=Slots(i=>i==ice ? P(0,-10) : i<2 ? P(-8,-2) :
@@ -704,7 +705,8 @@ namespace Simulant.Content.UltimateRoutes
         {
             bool projected=beta!=null;
             uint action=projected ? (separate ? 18861u : 18862u) : (separate ? 18570u : 18571u);
-            s.Hit(at,"制导",action,hint:separate ? "八方分散" : "两组分摊",cast:projected ? 0 : 3);
+            s.Hit(at,"制导",action,hint:separate ? "八方分散" : "两组分摊",cast:projected ? 0 : 3)
+                .Cue(separate ? "分散" : "分摊");
             double delay=at==42.7 ? 2 : 2.1;
             if (separate)
             {
@@ -734,6 +736,7 @@ namespace Simulant.Content.UltimateRoutes
             var stack=Slots(i=>projected ? P(0,left[i] ? 0 : 11) : P(left[i] ? -7 : 7,0));
             var b=s.Hit(at+delay,"集体判决",18573,stack,projected ? "白组场中、黑组南" :
                 "奇数组西、偶数组东。双标同侧时按 H 远 近 T 顺序留，另一标换边",target:pick[0],lead:delay);
+            if(!projected)b.Cue("分摊点名 "+Role(pick[0])+"、"+Role(pick[1]));
             foreach(int i in pick)
                 b.Mark(i,62).Stack(i,6,left.Count(x=>x==left[i])).Tell(i,"分摊中心");
             s.Hit(at+delay,"集体判决",18573,target:pick[1],lead:0);
@@ -752,13 +755,15 @@ namespace Simulant.Content.UltimateRoutes
             var left=R(axis+191,16.5);
             var solution=Slots(i=>i==big ? point : Array.IndexOf(draw,i)<5 ? left : right);
             s.Hit(57.6,"未来观测 α",18555,All(C),"记录两次动静、远刑与分摊，以及没有发射十字的分身",cast:5);
-            s.Hit(66.8,"投影 α · 第一次",first ? 19213u : 19214u,hint:first ? "先动" : "先停");
+            s.Hit(66.8,"投影 α · 第一次",first ? 19213u : 19214u,hint:first ? "先动" : "先停")
+                .Cue(first ? "行动" : "静止");
             var vision=s.Hit(72.7,"投影 α · 远刑",18596,target:big,hint:"看自己承担的判决");
             vision.Guide(big,"远刑 · 单独去不发射十字的分身前","远刑").Guide(shared,"分摊 · 和无标同组","分摊");
             for(int i=2;i<8;i++) vision.Guide(draw[i],i<5 ? "无标 · 进分摊" : "加重刑 · 避开分摊",i<5 ? "无标" : "加重刑");
             s.Hit(73.5,"投影 α · 连带刑",18598,lead:0,target:shared);
             for (int i=5;i<8;i++) s.Hit(73.5,"投影 α · 加重刑",18597,lead:0,target:draw[i]);
-            s.Hit(74.9,"投影 α · 第二次",second ? 18585u : 18858u,hint:second ? "后动" : "后停");
+            s.Hit(74.9,"投影 α · 第二次",second ? 18585u : 18858u,hint:second ? "后动" : "后停")
+                .Cue(second ? "行动" : "静止");
             for(int i=0;i<4;i++)
             {
                 s.Place(75,clones[i],R(angles[i],22.5),angles[i]+180);
@@ -804,7 +809,8 @@ namespace Simulant.Content.UltimateRoutes
                 s.Place(149.5,clones[i],R(axis+120*i,15),axis+120*i+180);
                 s.Hit(150.5,"投影 β · 正义跳",18589,lead:i==0 ? 2 : 0,target:group[i==0 ? 4 : i+5],source:clones[i]);
             }
-            s.Hit(156,"投影 β · 制导",separate ? 18592u : 18593u,hint:separate ? "记住分散" : "记住分摊");
+            s.Hit(156,"投影 β · 制导",separate ? 18592u : 18593u,hint:separate ? "记住分散" : "记住分摊")
+                .Cue(separate ? "分散" : "分摊");
             s.Hit(158.1,"投影 β · 判决",separate ? 18594u : 18595u,target:group[0]);
             s.Hit(161.5,"投影 β · 拜火圣礼",18590,hint:"记住月环 "+Bearing(donut-C),source:clones[0]);
             var forecast=s.Hit(170.3,"未来确定 β",19220,hint:"光暗强制移动 → 正义跳 → "+

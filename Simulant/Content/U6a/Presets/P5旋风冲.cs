@@ -53,6 +53,7 @@ namespace Simulant.Content.U6a.Presets
         private int[] _partyOrder;
         private Vector2[] _drops, _last;
         private int _rotation;
+        private static readonly string[] MapSides = { "北", "东", "南", "西" };
 
         [SimOption] public int PlayerSlot { get; set; }
         [SimOption] public int Mark { get; set; }
@@ -136,6 +137,8 @@ namespace Simulant.Content.U6a.Presets
                 for (int i = 0; i < 8; i++)
                     MoveBot(i, World(BaitSpot(i)), 5.4, 6.1);
                 var mine = Array.IndexOf(_partyOrder, PlayerSlot - 1);
+                if (EntityManager.BlindPractice)
+                    BlindCue(DsrBlindIdentity.Wrath(_partyOrder, PlayerSlot - 1) + " · 白龙在地图" + MapSides[_rotation] + "侧");
                 if (UseMoogleGuide)
                     GuideEcho("［莫古力风枪］白龙为北，双枪交叉到南侧，蓝点去十点。右侧从北到南 " +
                         string.Join("、",_partyOrder.Skip(3).Select(s=>Slots[s])) + "。线消失后向内让开旋风。");

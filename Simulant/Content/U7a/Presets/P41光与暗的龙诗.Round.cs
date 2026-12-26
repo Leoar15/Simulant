@@ -56,6 +56,8 @@ namespace Simulant.Content.U7a.Presets
                         damageTargets: _fight.Party.Append(_fight.Crystal.Actor));
                     foreach (var slot in _plan.Waters)
                         _fight.Icon(slot, 62);
+                    if (_fight.EntityManager.BlindPractice)
+                        _fight.BlindCue("［光与暗的龙诗］黑暗狂水　" + _fight.CueRoles(_plan.Waters));
                     MoveAll(_plan.Initial, 5.4, 5.8);
                 }, "光与暗的龙诗双读条");
                 timeline.At(5, () =>
@@ -68,6 +70,8 @@ namespace Simulant.Content.U7a.Presets
                     for (var i = 0; i < 8; i++)
                         _fight.Status(i, StatusId.过量光, 600, 3);
                     Tethers(110);
+                    if (_fight.EntityManager.BlindPractice)
+                        _fight.BlindCue($"［光之锁］{_fight.PersonalChain(_plan.Cycle)}　连线 {_fight.CueRoles(_plan.Cycle)}");
                     MoveAll(_plan.TowerOrBait, 14.9, 17.15);
                 }, "光之锁连线、换位与双塔");
                 var replayMap = _fight.IsStage;
@@ -94,6 +98,8 @@ namespace Simulant.Content.U7a.Presets
                 {
                     foreach (var slot in _plan.Waters)
                         _fight.ShowDarkWaterStackMarker(slot);
+                    if (_fight.EntityManager.BlindPractice)
+                        _fight.BlindCue("［黑暗狂水］分摊　" + _fight.CueRoles(_plan.Waters), banner: false);
                 }, "黑暗狂水分摊标记");
                 timeline.At(19.3, () =>
                 {

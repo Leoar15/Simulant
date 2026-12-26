@@ -130,6 +130,8 @@ namespace Simulant.Content.U7b.Presets
                 {
                     _fight.Party[flare].SetStatus(StatusId.顺手加个核爆, 6, 0, _fight.Boss);
                     _fight.Party[holy].SetStatus(StatusId.顺手加个神圣, 6, 0, _fight.Boss);
+                    if (_fight.EntityManager.BlindPractice)
+                        _fight.BlindCue($"［癫狂交响曲］核爆 {_fight.CueRole(flare)}　神圣 {_fight.CueRole(holy)}");
                 }, "施加顺手加个核爆与神圣");
                 timeline.At(8.16, () => _fight.BossEffect(ActionId.癫狂交响曲_起手), "癫狂交响曲追加演出");
                 timeline.At(9.06, () =>

@@ -338,7 +338,6 @@ namespace Simulant.Simulation.Runtime
 
         private void SetSprintEffect(SimActor actor, bool enabled)
         {
-            if (actor.IsBlindAi) return;
             lock (_gate)
             {
                 if (enabled)

@@ -124,6 +124,7 @@ namespace Simulant.Content.U6a.Presets
             timeline.At(50.40,()=>{
                 _heelTarget=CurrentTank();
                 _boss.Cast(0x63C7u,target:Party[_heelTarget],castTime:4,executeOnFinish:false);
+                BlindCue("［天踵］锁定 "+P2StrengthPlan.Roles[_heelTarget]);
                 if(Guidance!=0 && !EntityManager.BlindPractice)
                     GameChat.SendEcho("［天踵］锁定 "+P2StrengthPlan.Roles[_heelTarget]+"。换坦后分开站位，或在天踵结算前开无敌覆盖三次顺劈。");
             },"天踵锁定一仇");

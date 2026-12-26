@@ -126,6 +126,7 @@ namespace Simulant.Content.U6a.Presets
                 PlaceFullNpc(_wings,FullDothPlan.Bearing(90*_quarter+270,23));
                 for(int i=0;i<3;i++)PlaceFullNpc(_lines[i],FullDothPlan.Bearing(90*_quarter+60*i,23));
                 for(int t=0;t<8;t++)MoveBot(t,QueueSpot(t),2,3.15);
+                BlindCue("［死刻］斧骑出现在地图"+Cardinals[_quarter]+"侧");
                 if(ShowDirection!=0)GuideEcho("［死刻］本次以地图"+Cardinals[_quarter]+"为北。");
             },"斧骑与冲锋阵形");
             tl.At(FullDothPlan.Storm,()=>_thordan.ExecuteActionEffect(0x6B94u,_thordan,0,Enumerable.Range(0,4).Select(Actor),8),"死亡风暴");
@@ -136,6 +137,7 @@ namespace Simulant.Content.U6a.Presets
                     MoveBot(t,p,.55,1.0);
                 }
                 int me=Array.IndexOf(_slots,PlayerSlot-1);
+                BlindCue(DsrBlindIdentity.Doom(_slots,PlayerSlot-1,UseMoogleGuide));
                 if(ShowDirection!=0)GuideEcho("［死刻］你在"+(me<4?"死宣":"无死宣")+"组，从相对西向东数第"+(Rank(me)+1)+"人。");
             },"四人死亡宣告");
             tl.At(12.85,()=>RouteFull(0,4,9),"八人分散引导");
@@ -294,12 +296,20 @@ namespace Simulant.Content.U6a.Presets
         }
         private void OpenFullEye()
         {
-            if(!CanShowDoth)return;
-            _eyeOpen=true;
-            bool native=PlayEyeTimeline(0x2,()=>PlayMapEffect((uint)_eyeOctant,0x2,0x1));
-            if(!native)ShowEyeVfx("b2418eyen_h1.avfx");
-            if(!native || (ShowDirection!=0 && !EntityManager.BlindPractice))
-                GameChat.SendEcho("［死刻双凝视］按地图方向，场边龙眼在"+EyeDirections[_eyeOctant]+"，骑神在"+EyeDirections[_bossOctant]+"。");
+            bool native=false;
+            if(CanShowDoth){
+                _eyeOpen=true;
+                native=PlayEyeTimeline(0x2,()=>PlayMapEffect((uint)_eyeOctant,0x2,0x1));
+                if(!native)ShowEyeVfx("b2418eyen_h1.avfx");
+            }else if(!EntityManager.BlindPractice)return;
+            var cue="［死刻双凝视］按地图方向，场边龙眼在"+EyeDirections[_eyeOctant]+"，骑神在"+EyeDirections[_bossOctant]+"。";
+            if(EntityManager.BlindPractice)
+            {
+                // 单练锁链从龙眼已出现的时刻开始，把初始状态与两处凝视合到同一条横幅。
+                var status=Full?"":DsrBlindIdentity.DoomGroup(Array.IndexOf(_slots,PlayerSlot-1))+" · ";
+                BlindCue($"［死刻］{status}场边龙眼在{EyeDirections[_eyeOctant]} · 骑神在{EyeDirections[_bossOctant]}（地图方向）");
+            }
+            else if(!native || ShowDirection!=0)GameChat.SendEcho(cue);
         }
         private void FlashFullEye()
         {

@@ -94,7 +94,10 @@ namespace Simulant.Content.U6a.Presets
             if (_moogle)
                 t.At(7.1, () => Move((int)P3DivePose.Drop1, true), "莫古力麻将按箭头归位");
             t.At(7.1, () => _boss.Cast(_firstOut ? 26386u : 26387u, target:_boss, castTime:7.6f), "第一组龙牙龙爪");
-            t.At(28.6, () => _boss.Cast(_secondOut ? 26386u : 26387u, target:_boss, castTime:7.6f), "第二组龙牙龙爪");
+            t.At(28.6, () => {
+                _boss.Cast(_secondOut ? 26386u : 26387u, target:_boss, castTime:7.6f);
+                _owner.BlindCue(_secondOut ? "［尼德霍格］钢铁起手" : "［尼德霍格］月环起手");
+            }, "第二组龙牙龙爪");
             t.At(P3ThreeDivePlan.Stacks[0], () => Stack(0), "第1轮暴君之瞳");
             t.At(P3ThreeDivePlan.Stacks[2], () => Stack(2), "第3轮暴君之瞳");
             for (int w = 0; w < 3; w++)
@@ -145,6 +148,12 @@ namespace Simulant.Content.U6a.Presets
                 else
                     actor.SetStatus((ushort)(amount == 0 ? 2755 : amount > 0 ? 2756 : 2757), (float)(P3ThreeDivePlan.Jumps[w]-7.1+0.4), 0, _boss);
 
+                if (_slots[i] == _self)
+                {
+                    string jump = amount==0 ? "原地" : amount>0 ? "前跳" : "后跳";
+                    _owner.BlindCue(arrows ? "［堕天］"+(w+1)+" 号 · "+jump+(_firstOut?" · 钢铁起手":" · 月环起手")
+                                             : P3分工.BlindNumber(i));
+                }
                 if (_moogle && _slots[i] == _self && !arrows)
                     _owner.GuideEcho("［莫古力］你是" + (w+1) + "号。一号站目标圈两侧与南，二号站北侧左右，三号在圈内排一行。");
                 if (arrows == _moogle && _slots[i] == _self)

@@ -96,7 +96,7 @@ namespace Simulant.Content.UltimateRoutes
             var west = P(-8,0);
             s.Place(14,boss,west,0);
             s.Place(15,spine,P(-13,0));
-            s.Hit(34,"刺羽连线",0,lead:18.8).Link(-spine-1,1,SpinyLink).Guide(1,"接刺羽，留到第二层");
+            s.Hit(34,"刺羽连线",0,lead:18.8).Link(-spine-1,1,SpinyLink).Guide(1,"接刺羽，留到第二层","本人连线");
             for(int i=0;i<4;i++) s.Place(15.3+i*.15,plumes[i],R(45+90*i,10));
             var adds = Slots(i => i==0 ? P(-8,-4.8) : i==1 ? P(-13,0) : P(-8,4));
             s.Hit(17.5,"大龙卷风",11073,adds,"ST 先接西侧刺羽，其他人打白羽",cast:3)
@@ -237,7 +237,7 @@ namespace Simulant.Content.UltimateRoutes
             s.Hit(37,"四根火狱之楔",0,middle,"短边为北，D3 右长钉起，D4 左长钉起");
             Fetters(s,fire,40.6,1,rng.Next(4,8));
             s.Hit(42.7,"灼热咆哮",11099,target:h,cast:2,hint:Role(h)+" 去长边正中放热风")
-                .Guide(h,"沿长边中线向外，远离队友");
+                .Guide(h,"沿长边中线向外，远离队友","热风");
             var before=middle.ToArray();
             before[h]=R(axis+180,18);
             before[6]=R(axis+123,15.7);
@@ -728,7 +728,7 @@ namespace Simulant.Content.UltimateRoutes
             var bait=Slots(i=>eruption.Contains(i)?R(354,15):i==0?P(-10,5):i==1?P(-5,8):P(-11,10));
             s.Hit(1205.1-z,"引导地火",0,bait,"地火北侧起，寒风和光柱到坦克身后");
             s.Hit(1205.7-z,"花岗岩牢狱点名",11115,hint:"地火三人中 "+Role(stone)+" 末圈入牢",
-                target:stone,source:titan).Guide(stone,"第四圈放在东南分身后","第四圈");
+                target:stone,source:titan).Guide(stone,"第四圈放在东南分身后","第四圈入牢");
             for(int j=0;j<4;j++){
                 var move=bait.ToArray();
                 foreach(int i in eruption)
@@ -849,7 +849,7 @@ namespace Simulant.Content.UltimateRoutes
                 string next="第 "+(j+1)+" 神，分摊 "+Role(marked);
                 switch(order[j]){
                     case 'G':
-                        s.Hit(t,"召唤迦楼罗",11475,hint:next,cast:2);
+                        s.Hit(t,"召唤迦楼罗",11475,hint:next,cast:2).Cue(next);
                         s.Place(t+.3,wind,C);
                         var outwards=All(P(0,-11));
                         s.Hit(t+7.2,"邪轮旋风",11086,outwards,"先出后进",source:wind,cast:3).Circle(C,8.7);
@@ -861,7 +861,7 @@ namespace Simulant.Content.UltimateRoutes
                         t+=18.1;
                         break;
                     case 'I':
-                        s.Hit(t,"召唤伊弗利特",11476,hint:next,cast:2);
+                        s.Hit(t,"召唤伊弗利特",11476,hint:next,cast:2).Cue(next);
                         s.Place(t+.3,fire,P(0,-19));
                         s.Place(t+.3,clone,P(19,0),270);
                         var corner=All(P(-11,-11));
@@ -878,7 +878,7 @@ namespace Simulant.Content.UltimateRoutes
                         t+=20.1;
                         break;
                     default:
-                        s.Hit(t,"召唤泰坦",11477,hint:next,cast:2);
+                        s.Hit(t,"召唤泰坦",11477,hint:next,cast:2).Cue(next);
                         s.Place(t+.3,titan,C);
                         var near=All(P(0,-4));
                         var far=All(P(0,-12));

@@ -123,6 +123,7 @@ namespace Simulant.Content.U6a.Presets
                 cast=rightFirst?0x63C0u:0x63C1u;
                 _boss.FaceNetwork(facing);
                 _boss.Cast(cast,target:_boss,omenHeading:facing,castTime:3f,executeOnFinish:false);
+                BlindCue("［"+label+"］"+(rightFirst?"右起手":"左起手"));
                 MoveAtEnd(slot=>P2BroadSwingPlan.Spot(facing+(float)Math.PI,slot),3.3,4.3);
                 if(Guidance!=0) GuideEcho("［"+label+"］"+(rightFirst?"右、左、后。":"左、右、后。"));
             },label+"锁定面向");

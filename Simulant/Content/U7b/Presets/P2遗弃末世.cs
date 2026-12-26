@@ -195,6 +195,8 @@ namespace Simulant.Content.U7b.Presets
             Party[slot].SetStatus(status, 0, 0, _casters[0]);
             // 头标本身使用原生收包入口；第二参数是被点名者 ID。
             Party[slot].ActorControl(ActorControlCategory.TargetIcon, (uint)marker, Party[slot].Id);
+            if (EntityManager.BlindPractice && slot == _selfSlot)
+                BlindCue("［咏唱危机］你是" + MarkerName(marker) + "点名");
         }
 
         private void Effect(int helper, Vector2 position, float heading, ActionId action, IEnumerable<SimActor> hitTargets = null)

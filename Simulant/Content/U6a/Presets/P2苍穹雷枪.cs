@@ -92,6 +92,7 @@ namespace Simulant.Content.U6a.Presets
             tl.At(0,()=>_boss.Cast(25555,target:_boss,castTime:4),"苍穹之阵·雷枪");
             tl.At(4,()=>{
                 int s=PlayerSlot-1;
+                BlindCue("［雷枪］"+P2StrengthPlan.Roles[s]+" · "+(_p.Group(s)==_p.Group(0)?"MT 组":"ST 组"));
                 GuideEcho(UseMoogleGuide ? "［莫古力·雷枪］MT 组找 4、D、3、C，ST 组找 A、1、B、2。奶内坦外，背靠电网面向场中，近左远右。雷散后穿地震，向中间引扇。" :
                     "［雷枪］看三骑找相对两侧，奶内坦外；雷散后看斧骑震源，向场心诱导八扇。");
                 if(Guidance==1 && !EntityManager.BlindPractice){

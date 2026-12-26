@@ -200,6 +200,8 @@ namespace Simulant.Content.U6a.Presets
             var untanked=Enumerable.Range(2,6).OrderBy(i=>Random.Next()).ToArray();
             _holders[0]=untanked[0]; _holders[1]=untanked[1]; _tracking=true;
             for(int j=0;j<2;j++) Source(j).TetherTo(Party[_holders[j]],84);
+            if(PlayerSlot<=2 || _holders.Contains(PlayerSlot-1))
+                BlindCue("［追魂炮］本体线 "+Roles[_holders[0]]+" · 分身线 "+Roles[_holders[1]]);
             for(int i=0;i<4;i++)
             {
                 if(i!=_quiet) Walk(TowerAnchors[i],UseMoogleGuide ? P3LatePlan.MoogleTowerPoint(i,true) : P3LatePlan.Outward(i,1.4f),P3LatePlan.Bait-0.3,P3LatePlan.Bait+0.05);
@@ -244,6 +246,7 @@ namespace Simulant.Content.U6a.Presets
         private void TakeTether(int j,int tank)
         {
             Source(j).CancelTether(0,84); _holders[j]=tank; Source(j).TetherTo(Party[tank],84);
+            if(tank==PlayerSlot-1)BlindCue("［追魂炮］你已接"+(j==0?"本体线":"分身线"));
         }
         private void AimLines()
         {

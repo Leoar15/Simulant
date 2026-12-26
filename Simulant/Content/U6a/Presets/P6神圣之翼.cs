@@ -122,6 +122,7 @@ namespace Simulant.Content.U6a.Presets
                 P6WingCue.ShowAt(_dark,darkPosition,darkHeading);
                 P6WingCue.ShowAt(_white,WhitePosition,-East);
                 _white.Cast(wingCast, target: _white, omenHeading: -East, castTime: 7.5f);
+                BlindCue($"［圣龙］神圣之翼·{(left ? "左翼" : "右翼")}　羽击·{(near ? "近" : "远")}");
                 if (UseMoogleGuide)
                     GuideEcho("［莫古力］MT 靠中线，ST 去外侧，人群与双坦远近相反。");
                 var now = Scheduler.ElapsedSeconds;
@@ -137,9 +138,11 @@ namespace Simulant.Content.U6a.Presets
                 if (first)
                 {
                     _dark.Cast(darkCast,target:_dark,omenHeading:darkHeading,castTime:5f,executeOnFinish:false);
+                    BlindCue("［邪龙］俯冲");
                     return;
                 }
                 P6WingCue.CastWingTail(_dark,hotWing,true);
+                BlindCue(P6WingCue.CastName(hotWing));
                 P6WingCue.PrepareLanes(_helpers, 1, hotWing, 6.2f);
             }, name + "邪龙读条");
             timeline.At(start + 8.3, () =>

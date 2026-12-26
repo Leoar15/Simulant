@@ -36,6 +36,7 @@ namespace Simulant.Content.U7b.Presets
         protected virtual int InitialMainTank => 0;
         protected virtual Vector2 InitialPartyPosition(int slot) => RoleStackPosition(slot);
         private int LocalSlot => Solo ? 0 : _self;
+        private string CueRole(int slot) => slot == LocalSlot ? Roles[_self] + "（你）" : Roles[slot];
         private IEnumerable<int> Slots => Solo ? new[] { 0 } : AllSlots;
 
         protected P5ExerciseLogic(PluginHost host, SimPresetBase preset, int helperCount) : base(host, preset)

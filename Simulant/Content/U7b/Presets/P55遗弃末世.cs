@@ -105,6 +105,8 @@ namespace Simulant.Content.U7b.Presets
                     timeline.At(appear - 0.06, () =>
                     {
                         _fight.Party[target].ActorControl(ActorControlCategory.TargetIcon, 0xA1, _fight.Party[target].Id);
+                        if (_fight.EntityManager.BlindPractice)
+                            _fight.BlindCue($"［遗弃末世］第 {round + 1} 轮分摊　{_fight.CueRole(target)}");
                         _fight.MoveParty(safe, _offset + hit - 0.2, holdUntil, 0.35f, urgent: true);
                     }, $"遗弃末世第 {round + 1} 轮分摊点名");
                     timeline.At(appear, () =>

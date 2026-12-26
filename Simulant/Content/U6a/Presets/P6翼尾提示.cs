@@ -60,6 +60,9 @@ namespace Simulant.Content.U6a.Presets
             }
         }
 
+        internal static string CastName(bool wing)
+            => wing ? "［邪龙］燃烧之翼" : "［邪龙］燃烧之尾";
+
         internal static string Attack(bool wing)
             => wing ? "燃烧之翼打南北两侧" : "燃烧之尾打中间";
 

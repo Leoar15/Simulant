@@ -42,6 +42,13 @@ namespace Simulant.Content.U6a.Presets
                 _breathPlan = new P6BreathPlan(second, masks[Random.Next(masks.Length)], Random.Next(3), Random.Next(2) == 0);
                 Array.Clear(_breathElement, 0, _breathElement.Length);
                 UpdateBreathLinks();
+                if (EntityManager.BlindPractice)
+                {
+                    // 队友模型被隐藏时，按职能列出线色。只在连线生成时发一次，线长变化不重发。
+                    string LineGroup(bool fire) => string.Join("、", P6BreathPlan.Tethered
+                        .Where(s => _breathPlan.Fire(s) == fire).Select(s => Roles[s]));
+                    BlindCue($"［{name}］火线 {LineGroup(true)}　冰线 {LineGroup(false)}", banner:false);
+                }
                 MoveBreathParty(slot => _breathPlan.Stations[slot], hit - .35, hit + .18);
             }, name + "六人连线");
             tl.Repeat(start + .1, .1, 70, _ => UpdateBreathLinks(), name + "线长变化");
@@ -80,6 +87,7 @@ namespace Simulant.Content.U6a.Presets
                     dragon.ActorControl(ActorControlCategory.PlayActionTimeline, 0x1E43);
                 }
                 MoveBreathParty(_breathPlan.DiveStation, start + 17.75, start + 19.85);
+                BlindCue(_breathPlan.FireLeft ? "［双龙俯冲］左邪龙　右圣龙" : "［双龙俯冲］左圣龙　右邪龙");
                 string side = _breathPlan.AssignedLane(PlayerSlot - 1) == 0 ? "左" : "右";
                 GuideEcho("［莫古力·双龙俯冲］" + (_breathPlan.FireLeft ? "左邪右圣" : "左圣右邪") +
                     "，你去" + side + (PlayerSlot <= 2 ? "侧最前方。" : "侧坦克身后，站稳停手。"));
@@ -165,6 +173,10 @@ namespace Simulant.Content.U6a.Presets
             _helpers[6].ActorSetPos(V(Center), 0);
             _helpers[6].Cast(0x6D38u, target:_helpers[6], omenPosition:V(Center), castTime:6.7f, executeOnFinish:false);
             int self = PlayerSlot - 1;
+            var glow = _breathPlan.Glowing == P6BreathPlan.Both ? "双龙发光" :
+                _breathPlan.Glowing == P6BreathPlan.FireGlow ? "邪龙发光" : "圣龙发光";
+            var line = self < 2 ? "无连线" : _breathPlan.Fire(self) ? "火线" : "冰线";
+            BlindCue($"［冰火线］本人{line}　{glow}");
             string instruction;
             if (self < 2)
                 instruction = _breathPlan.Glowing == P6BreathPlan.Both ? "双龙发光，双坦场中重合。" :
@@ -215,6 +227,9 @@ namespace Simulant.Content.U6a.Presets
                     actor.SetStatus(_breathElement[slot] > 0 ? Boiling : Freezing, 11, source:BreathSource(slot));
             }
             var offenders = plan.Offenders(positions, false);
+            int self = PlayerSlot - 1;
+            if (self >= 2 && (plan.Second || _breathElement[self] != 0))
+                BlindCue("［吐息］本人状态　" + (_breathElement[self] > 0 ? "渐热" : _breathElement[self] < 0 ? "渐冻" : "无属性"));
             if (offenders.Length != 0)
                 ReportPracticeMistake(offenders, plan.Second ? "二冰火：六人各自单吃，保留属性进双龙俯冲。" :
                     "一冰火：每组需要一火一冰相互抵消，双坦避开冰火扇形。");
@@ -245,6 +260,7 @@ namespace Simulant.Content.U6a.Presets
                 bool hot = _breathElement[slot] > 0;
                 Party[slot].RemoveStatus(hot ? Boiling : Freezing, BreathSource(slot));
                 Party[slot].SetStatus(hot ? Pyretic : DeepFreeze, 30, source:BreathSource(slot));
+                if (slot == PlayerSlot - 1) BlindCue(hot ? "［双龙俯冲］你获得热病" : "［双龙俯冲］你被冻结");
             }
         }
 

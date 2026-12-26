@@ -130,7 +130,10 @@ namespace Simulant.Content.U6a.Presets
                 Group(_p.Route(0),P6WrothPlan.Stack[0]-.3);
                 if(Guidance==1)GuideEcho("［邪念］到"+(_p.StartX<0?"西":"东")+(_p.StartZ<0?"北":"南")+"角集合。"+P6邪念之炎全程.RouteHint);
             },"读第二批火球，整队选角");
-            tl.At(P6WrothPlan.Stack[0]-8,()=>_black.Cast(27974,target:Party[_target[0]],castTime:8,executeOnFinish:false),"死亡轮回读条");
+            tl.At(P6WrothPlan.Stack[0]-8,()=>{
+                _black.Cast(27974,target:Party[_target[0]],castTime:8,executeOnFinish:false);
+                CueStack(0);
+            },"死亡轮回读条");
             tl.At(P6WrothPlan.Dive-5,()=>_white.Cast(27967,target:_white,omenHeading:_p.WhiteHeading,castTime:5,executeOnFinish:false),"圣力俯冲读条");
             tl.At(P6WrothPlan.Dive,Dive,"圣力俯冲");
             tl.At(P6WrothPlan.Dive+.3,()=>{
@@ -164,6 +167,7 @@ namespace Simulant.Content.U6a.Presets
         {
             for(int i=0;i<6;i++)Party[_order[i]].SetStatus((ushort)(i<4?2758:2759),23.1f,source:_black);
             int ix=Array.IndexOf(_order,PlayerSlot-1);
+            BlindCue(P6MoogleMarks.Identity(ix, UseMoogleGuide));
             if (UseMoogleGuide)
             {
                 _marks.Apply(EntityManager, _order);
@@ -191,7 +195,18 @@ namespace Simulant.Content.U6a.Presets
         }
         private void Dive()=>EntityManager.RunMechanic(new AreaMechanic("圣力俯冲",ActionArea.Rectangle(80,22),_p.White){
             FailureSeverity=MechanicFailureSeverity.Warning,Failed=PracticeAreaFailure("圣力俯冲"),Heading=_p.WhiteHeading,MaxPlayers=0,Visual=r=>_white.ExecuteActionEffect(27967,_white,_p.WhiteHeading,hitTargets:r.HitActors)});
-        private void Stack(int w)=>EntityManager.RunMechanic(LockStack(w,PartySnapshot.Capture(Party)));
+        private void CueStack(int wave)
+        {
+            bool mine = _target[wave] == PlayerSlot - 1;
+            BlindCue($"［死亡轮回］第 {wave+1} 次分摊　{Roles[_target[wave]]}{(mine ? "（你）" : "")}", banner:mine);
+        }
+
+        private void Stack(int w)
+        {
+            // 只有第一轮读条提前给出目标，其余各轮在实际命中时才知道锁定了谁。
+            EntityManager.RunMechanic(LockStack(w,PartySnapshot.Capture(Party)));
+            if (w > 0) CueStack(w);
+        }
 
         private AreaMechanic LockStack(int w,PartySnapshot snapshot)
         {
@@ -233,6 +248,7 @@ namespace Simulant.Content.U6a.Presets
         private void CastLane()
         {
             P6WingCue.CastWingTail(_black,_p.Wing,false);
+            BlindCue(P6WingCue.CastName(_p.Wing));
             P6WingCue.PrepareLanes(_h, 0, _p.Wing, 6.5f);
         }
         private void ResolveLane()

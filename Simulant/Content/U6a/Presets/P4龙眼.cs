@@ -87,6 +87,7 @@ namespace Simulant.Content.U6a.Presets
             _eyes[0].TetherTo(_estinien,0xB2);_eyes[1].TetherTo(_estinien,0xB3);
             _haurchefant.TetherTo(Party[_marked],12);_ysayle.TetherTo(_alphinaud,12);
             Party[_marked].ActorControl(ActorControlCategory.TargetIcon,286,Party[_marked].Id);
+            BlindCue("［友人之魂］"+(_marked==Self?"你被点名":"点名 "+Roles[_marked]));
             _alphinaud.ActorControl(ActorControlCategory.TargetIcon,287,_alphinaud.Id);
             for(int i=0;i<8;i++){Party[i].Pos=P4EyePlan.Center+new Vector2(i%4-1.5f,i/4);Move(i,P4EyePlan.Ally,2.7);}
             if (!EntityManager.BlindPractice) Say(UseMoogleGuide ? "莫古力 KK 式，先在阿尔菲诺处集合。西黄 D1/D2、东黄 D3/D4。西北 MT、东北 ST、西南 H1、东南 H2 各接一颗蓝球。" :
@@ -173,6 +174,7 @@ namespace Simulant.Content.U6a.Presets
             }
             a.SetStatus((ushort)(red?2775:2776),65,source:_eyes[red?0:1]);
             a.TetherTo(_eyes[red?0:1],line);
+            if(slot==Self)BlindCue("［龙眼］"+(swap?"你已换为":"初始为")+(red?"红线":"蓝线"));
         }
         private void OrbPosition(int slot)
         {
@@ -230,7 +232,7 @@ namespace Simulant.Content.U6a.Presets
         {
             if(!_state.Trade(a,b,Party[a].Pos,Party[b].Pos,now))return false;
             Color(a,true);Color(b,true);
-            if(a==Self||b==Self)Say("你已换为"+(_state.Red[Self]?"红线。":"蓝线。"));return true;
+            if(!EntityManager.BlindPractice && (a==Self||b==Self))Say("你已换为"+(_state.Red[Self]?"红线。":"蓝线。"));return true;
         }
         private void Pop(int i,Vector2[] pos,double age)
         {
@@ -309,6 +311,7 @@ namespace Simulant.Content.U6a.Presets
                 int old=_from[k],next=_to[k];
                 if(_corner[old]<0){Fail("幻象冲站位","红线未进入四角分工。",new[]{old});_corner[old]=P4EyePlan.DiveCorner(old,UseMoogleGuide);}
                 _swapped[k]=false;Move(next,P4EyePlan.Spread(_corner[old]),2.0);
+                if(old==Self || next==Self)BlindCue("［幻象冲］红线交接 "+Roles[old]+" → "+Roles[next]);
                 if(ShowHints!=0 && !EntityManager.BlindPractice&&(old==Self||next==Self))
                     Say(next==Self?"你去西眼的"+Corners[_corner[old]]+"接 "+Roles[old]+" 的红线。":"原地等 "+Roles[next]+" 接线，变蓝后回眼中心。");
             }

@@ -182,6 +182,8 @@ namespace Simulant.Content.U7a.Presets
                 {
                     Oracle.Cast(ActionId.连锁爆印铭刻, target: Party[target], castTime: 4.7f, executeOnFinish: false);
                     Icon(target, TrailMarker);
+                    if (EntityManager.BlindPractice)
+                        BlindCue("［连锁爆印］" + CueRole(target), banner: target == Self);
                 }, "连锁爆印铭刻起读")
                 .At(At(effect), () => Oracle.ExecuteActionEffect(ActionId.连锁爆印铭刻, Party[target], null, new[] { Party[target] }, 1, 2.1f),
                     "连锁爆印铭刻结算")

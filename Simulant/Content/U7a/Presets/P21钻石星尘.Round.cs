@@ -146,6 +146,8 @@ namespace Simulant.Content.U7a.Presets
                     _fight.Oracle.SetTargetable(false);
                     foreach (var slot in Plan.Marked)
                         _fight.Icon(slot, 345);
+                    if (_fight.EntityManager.BlindPractice)
+                        _fight.BlindCue("［钻石星尘］冰石点名　" + _fight.CueRoles(Plan.Marked));
                     MoveAll(slot => Plan.KickArea(Center, slot), 18.35, 19.78);
                 }, "本体不可选中，分配冰石头标和扇形站位");
                 timeline.At(13.247, () => Play(_fight.Oracle, 4581), "本体隐去");

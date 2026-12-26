@@ -119,6 +119,8 @@ namespace Simulant.Content.U7a.Presets
                     {
                         for (var i = 0; i < 2; i++)
                             _boundImages[i].TetherTo(_fight.Party[_plan.Tethered[i]], 249);
+                        if (_fight.EntityManager.BlindPractice)
+                            _fight.BlindCue($"［光轮召唤］西南分身连 {_fight.CueRole(_plan.Tethered[0])}　东南分身连 {_fight.CueRole(_plan.Tethered[1])}");
                     }, "分摊连线")
                     .At(At(LightningLine), () => Line("雷燃爆细线", NarrowLine, LightningOrigin, LightningHeading,
                         hits => _lightningImage.ExecuteActionEffect(ActionId.燃烧击_光轮雷, _lightningImage, LightningHeading, hits, 8, 2.1f)),

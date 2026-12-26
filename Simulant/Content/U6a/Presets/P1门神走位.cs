@@ -113,6 +113,7 @@ namespace Simulant.Content.U6a.Presets
             t.At(14.25,()=>{
                 _axe.Cast(25306u,target:_axe,castTime:5,executeOnFinish:false);
                 _holder=Random.Next(8);_sword.TetherTo(Party[_holder],84);
+                BlindCue("［盾击］"+(_holder==Me?"你被连线":"连线 "+Roles[_holder]));
                 if(_holder!=1) {Guide("盾击线在 "+Roles[_holder]+"，ST 穿过连线后去北。");MoveBot(1,Vector2.Lerp(_sword.Pos,Party[_holder].Pos,0.48f),1.4,3);}
                 else Guide("盾击直接点 ST，ST 去北。");
             });
@@ -121,6 +122,7 @@ namespace Simulant.Content.U6a.Presets
                 if(!Intercepts(_sword.Pos,Party[_holder].JudgementPosition,Party[1].JudgementPosition))return;
                 _sword.CancelTether(0,84);_holder=1;_sword.TetherTo(Party[1],84);MoveBot(1,Point(0,4),1.35,10);
                 if(Me==1)Guide("盾击已接，向北。");
+                if(Me==1)BlindCue("［盾击］你已接线");
             },"ST 穿过盾击连线");
             t.At(19.25,()=>{
                 var p=Snapshot();var outside=Enumerable.Range(0,8).Where(s=>!Near(C,p[s],6)).ToArray();
@@ -188,6 +190,7 @@ namespace Simulant.Content.U6a.Presets
             var order=SlashOrder(north);
             for(int i=0;i<8;i++){
                 int s=order[i];if(i<4) Party[s].ActorControl(ActorControlCategory.TargetIcon,234,Party[s].Id);
+                if(s==Me)BlindCue("［门神］"+(i<4?"直线点名 · 第 "+(i+1)+" 人":"无标"));
                 MoveBot(s,UseMoogleGuide ? MoogleSlashSpot(i,north) : SlashSpot(i,north),4.9,7.1);
                 if(s==Me&&ShowHints)
                 {
@@ -291,6 +294,7 @@ namespace Simulant.Content.U6a.Presets
                 _sword.ActorSetPos(new Vector3(Point(0,1),0),0);
                 for(int d=0;d<8;d++){
                     var a=Party[_slots[d]];a.ActorControl(ActorControlCategory.TargetIcon,Icons[d],a.Id);
+                    if(_slots[d]==Me)BlindCue("［天火锁链］"+DsrBlindIdentity.Shape(Icons[d])+" · 搭档 "+Roles[_slots[(d+4)%8]]);
                     MoveBot(_slots[d],Point(d,2.4f),3.7,6.4);
                     if(_slots[d]==Me && ShowHints)Say("天火锁链站场心偏"+Dirs[d]+"，借击退向"+Dirs[d]+"断链。");
                 }

@@ -57,6 +57,7 @@ namespace Simulant.Content.U6a.Presets
             timeline.At(0, () => Boss.Cast(26381, target: Boss, castTime: 5), "堕天龙炎冲读条");
             timeline.At(5, () =>
             {
+                BlindCue(P3分工.BlindNumber(mine)+(mine>=3?"":!_arrows || mine==1?" · 原地":mine==0?" · 后跳":" · 前跳"));
                 string position = mine < 3 ? Directions[mine] + "放塔" :
                     mine < 5 ? "北侧分摊" : Directions[mine - 5] + "接塔";
                 Guide(UseMoogleGuide ? "［莫古力］你是" + P3分工.Number(mine) + "号，" + position + "。一号和三号 B 上 D 下，圆圈在 C，箭头朝西处理。":
@@ -82,7 +83,10 @@ namespace Simulant.Content.U6a.Presets
                     for (int i = 0; i < 8; i++)
                         MoveBot(_slots[i], Center + P3分工.JumpPosition(i), 13.7, P3分工.FirstMove + 0.1);
                 }, "莫古力一号放塔，二三号回北分摊");
-            timeline.At(7.1, () => Boss.Cast(_outFirst ? 26386u : 26387u, target: Boss, castTime: 7.6f), "龙牙龙爪读条");
+            timeline.At(7.1, () => {
+                Boss.Cast(_outFirst ? 26386u : 26387u, target: Boss, castTime: 7.6f);
+                BlindCue(_outFirst ? "［尼德霍格］钢铁起手" : "［尼德霍格］月环起手");
+            }, "龙牙龙爪读条");
             timeline.At(14.7, ResolveJumps, "一号跳跃与暴君之瞳");
             timeline.At(P3分工.FirstMove, () => MoveForWheel(_outFirst, P3分工.FirstWheel - 0.2, P3分工.FirstWheel + 0.2), "第一次内外走位");
             timeline.At(P3分工.FirstWheel, () => ResolveWheel(_outFirst), "第一次钢铁或月环");

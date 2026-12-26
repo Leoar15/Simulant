@@ -132,6 +132,7 @@ namespace Simulant.Content.U6a.Presets
             {
                 for (int i = 0; i < 6; i++) Party[_order[i]].SetStatus((ushort)(i < 4 ? 2758 : 2759), 10.4f, source: _dark);
                 int index = Array.IndexOf(_order, PlayerSlot - 1);
+                BlindCue(P6MoogleMarks.Identity(index, UseMoogleGuide));
                 if (UseMoogleGuide)
                 {
                     _marks.Apply(EntityManager, _order);
@@ -145,6 +146,7 @@ namespace Simulant.Content.U6a.Presets
             t.At(3, () =>
             {
                 P6WingCue.CastWingTail(_dark,_wing,true);
+                BlindCue(P6WingCue.CastName(_wing));
                 P6WingCue.PrepareLanes(_helpers, 0, _wing, 6.5f);
                 var now = Scheduler.ElapsedSeconds;
                 for (int i = 0; i < 8; i++)
@@ -276,6 +278,15 @@ namespace Simulant.Content.U6a.Presets
                 manager.Mark(marker, SimCombatLog.NoTarget);
                 _active.Remove(marker);
             }
+        }
+
+        // 盲练只给本人点名和序号，不能从队友模型或站位提示反推分工。
+        internal static string Identity(int index, bool marked)
+        {
+            var role = index < 4 ? "分散" : index < 6 ? "分摊点名" : "无点名";
+            var number = index < 4 ? index + 1 : index % 2 + 1;
+            var marker = index < 4 ? "攻击" : index < 6 ? "锁链" : "禁止";
+            return $"［邪念之炎］本人{role}　{(marked ? marker : "序号")} {number}";
         }
 
         internal static string Hint(int index, int startZ)

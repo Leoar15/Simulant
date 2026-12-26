@@ -181,6 +181,8 @@ namespace Simulant.Content.U7a.Presets
                     _fight.Status(target, StatusId.强光之兆, 16);
                 foreach (var slot in _plan.Baits)
                     _fight.Icon(slot, 375);
+                if (_fight.EntityManager.BlindPractice)
+                    _fight.BlindCue($"［光之失控］{_fight.PersonalChain(_plan.Chain)}　光锤 {_fight.CueRoles(_plan.Baits)}　强光 {_fight.CueRoles(_plan.Weights)}");
 
                 var self = _fight.Self;
                 var deviation = _plan.CheckSelfOpening(Center, snapshot.Get(self).Position, self, _openingRadius);

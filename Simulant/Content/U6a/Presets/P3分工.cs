@@ -62,6 +62,12 @@ namespace Simulant.Content.U6a.Presets
         }
 
         internal static int Number(int index) => index < 3 ? 1 : index < 5 ? 2 : 3;
+        internal static string BlindNumber(int index)
+        {
+            int number = Number(index);
+            int rank = index - P3ThreeDivePlan.Droppers[number - 1][0] + 1;
+            return "［堕天］"+number+" 号 · 组内第 "+rank+" 人";
+        }
 
         internal static int[] AssignJumpSlots(Random random, int selfSlot, int number)
         {

@@ -179,6 +179,13 @@ namespace Simulant.Content.U7a.Presets
             private void Link(int wave, SimActor actor, double at)
             {
                 actor.TetherTo(_fight.Party[_targets[wave]], _fire[wave] ? 249u : 287u);
+                if (_fight.EntityManager.BlindPractice)
+                {
+                    // 四条都出现后才能确认本人无连线。
+                    var unlinked = wave == _targets.Length - 1 && !_targets.Contains(_fight.Self);
+                    var cue = $"［罪壤断］第 {wave + 1} 条{(_fire[wave] ? "火" : "雷")}线　{_fight.CueRole(_targets[wave])}";
+                    _fight.BlindCue(cue + (unlinked ? "　你无连线" : ""), banner: unlinked || _targets[wave] == _fight.Self);
+                }
                 var side = wave % 2;
                 var hold = side == 0 ? 13.4 : 16.5;
                 MoveInLine(_targets[wave], side, wave / 2, at + 3, hold, stack: true);

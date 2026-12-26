@@ -20,6 +20,10 @@ $hidden=$actorType.GetProperty('IsBlindAi',$ins)
 $remote=$actorType.GetProperty('IsRemoteParticipant',$ins)
 $enabled=$managerType.GetProperty('BlindPractice',$ins)
 $ready=$managerType.GetProperty('PartyReady',$ins)
+$serviceType=$a.GetType('Simulant.Core.Party.SimPartyService',$true)
+$service=[Runtime.Serialization.FormatterServices]::GetUninitializedObject($serviceType)
+$serviceType.GetField('_gate',$ins).SetValue($service,[object]::new())
+$owner=$serviceType.GetField('_owner',$ins)
 $sample=$a.GetType('Simulant.Simulation.Mechanics.PartyMemberSnapshot',$true)
 $snapshot=$a.GetType('Simulant.Simulation.Mechanics.PartySnapshot',$true)
 $area=$a.GetType('Simulant.Simulation.Geometry.ActionArea',$true).GetMethod('Circle').Invoke($null,[object[]]@([single]3))
@@ -56,7 +60,11 @@ foreach($humans in 1,2,8){
             $timing=if($blind){0}else{$selected}
             if([int]$manager.PlayerBehavior.MovementMode -ne $timing -or $manager.PlayerBehavior.DelayArrival -ne ($timing -eq 0)){throw 'Unexpected timing'}
             $register.Invoke($manager,[object[]]@($ids,$self))
-            if($ready.GetValue($manager) -ne $blind -or $members.Count -ne 8){throw 'Missing party for blind enmity'}
+            if($ready.GetValue($manager) -or $members.Count -ne 8){throw 'Roster alone must not replace the native party'}
+            $managerType.GetField('_partyService',$ins).SetValue($manager,$service)
+            $owner.SetValue($service,$manager)
+            if(!$ready.GetValue($manager)){throw 'Native party unavailable'}
+            $owner.SetValue($service,$null)
             foreach($actor in $members){
                 $expected=$blind -and $actor.Id -ne $self -and !$remote.GetValue($actor)
                 if($hidden.GetValue($actor) -ne $expected){throw "Model mismatch at slot $slot"}
@@ -78,7 +86,7 @@ foreach($humans in 1,2,8){
                 $shouldHide=$blind -and $src -ne $self -and $src -in $ids
                 if($hideIcon.Invoke($manager,[object[]]@($src)) -ne $shouldHide){throw "Icon mismatch on $src"}
                 foreach($dst in $objects){
-                    $expected=$blind -and $src -ne $self -and $dst -ne $self -and ($src -in $ids -or $dst -in $ids)
+                    $expected=$blind -and $src -ne $self -and $dst -ne $self -and $src -in $ids
                     if($hideTether.Invoke($manager,[object[]]@($src,$dst)) -ne $expected){throw "Tether mismatch $src -> $dst (self $self)"}
                     $edges++
                 }

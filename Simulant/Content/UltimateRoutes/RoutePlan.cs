@@ -98,7 +98,7 @@ namespace Simulant.Content.UltimateRoutes
         internal double At, Lead, Tolerance, Cast;
         internal uint Action;
         internal int Source, Target;
-        internal string Name, Hint;
+        internal string Name, Hint, BlindCue;
         internal Vector2[] Spots;
         internal Vector2? Impact, PushOrigin;
         internal float? Direction;
@@ -119,6 +119,7 @@ namespace Simulant.Content.UltimateRoutes
             Trails.Count>0 || Facing.Count>0 || Moving.HasValue;
 
         // 一部分点名仅有文字表现。盲练保留点名，省略解法和落点。
+        internal Beat Cue(string text) { BlindCue=text; return this; }
         internal Beat Tell(int slot,string text) => Guide(slot,text,text);
         internal Beat Guide(int slot,string text,string cue=null)
         {

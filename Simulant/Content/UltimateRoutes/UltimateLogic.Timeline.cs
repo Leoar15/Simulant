@@ -71,7 +71,7 @@ namespace Simulant.Content.UltimateRoutes
                     var beat=sample.Beat;
                     double cue=Math.Max(0,hit-beat.Lead);
                     if(beat.Lead>0 || beat.Spots!=null || beat.Prompts.Count!=0 || beat.Icons.Count!=0 ||
-                        !string.IsNullOrEmpty(beat.Hint))
+                        !string.IsNullOrEmpty(beat.Hint) || !string.IsNullOrEmpty(beat.BlindCue))
                         tl.At(cue,()=>Announce(beat,self,guidance),beat.Name+" 提示");
                     if(beat.Links.Count>0)
                     {
@@ -182,6 +182,7 @@ namespace Simulant.Content.UltimateRoutes
             string text=beat.Name;
             if(beat.Target>=0 && (!EntityManager.BlindPractice || beat.Target==self))
                 text+=" → "+Layout.Role(beat.Target);
+            if(EntityManager.BlindPractice && !string.IsNullOrEmpty(beat.BlindCue))text+="　"+beat.BlindCue;
             var prompts=EntityManager.BlindPractice ? beat.BlindPrompts : beat.Prompts;
             if(prompts.TryGetValue(self,out var personal))text+="　"+personal;
             if(guidance>0)

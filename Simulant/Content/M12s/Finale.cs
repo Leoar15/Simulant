@@ -192,7 +192,7 @@ namespace Simulant.Content.M12s
             string remember="影子 "+Dream.Marks[shadow]+"，稍后接同色"+what;
             At(281.8,"影子初始连线",v=>{
                 for(int i=0;i<8;i++)v.Tether(d.Shadow[i],i,0x175);
-                v.Hint(remember,"影子 "+Dream.Marks[shadow]);
+                v.Hint(remember,"影子 "+Dream.Marks[shadow]+"　"+what);
             });
             Step(281.9,290.9,"认影子",DreamTargets(i=>Dream.Clock(d.Shadow[i],8)),0,hold:291.75);
             Projection(287.7,true);
@@ -214,7 +214,7 @@ namespace Simulant.Content.M12s
                     v.Cast(9+2*k,0xB512,4.7f,source,h-(float)Math.PI);
                 }
                 v.Cast(2,0xB511,4.7f,Dream.Kick);
-                v.Say("记忆："+d.Knife+"，此时不结算");
+                v.Hint("记忆："+d.Knife+"，此时不结算",(d.VerticalA?"A":"C")+" 上下刀");
             });
             At(311.55,"隐藏三分身",DreamHide);
             BossCast(313.4,3,0xB4D8,"自我复制·八分身");
@@ -240,7 +240,8 @@ namespace Simulant.Content.M12s
                 }
             });
             Step(327.8,333.9,"接同色"+what+"线",DreamTargets(i=>Dream.Clock(d.Line[i],9)),2.8f,
-                "影子 "+Dream.Marks[shadow]+"，接 "+Dream.Marks[line]+" "+what+"线。"+d.Pattern);
+                "影子 "+Dream.Marks[shadow]+"，接 "+Dream.Marks[line]+" "+what+"线。"+d.Pattern,
+                cue:"影子 "+Dream.Marks[shadow]+"　"+Dream.Marks[line]+" "+what+"线");
             Projection(332.1,true);
             At(336.1,"分身线锁定",v=>{
                 for(int i=0;i<8;i++)v.Untether(i,d.IsStack(i)?0x171u:0x170u);
@@ -286,7 +287,7 @@ namespace Simulant.Content.M12s
                     if(i!=Self && Vector2.Distance(pos[i],pos[Self])<=6)hit=true;
                 }
                 if(hit)v.Fail("境中奇奥站位重叠或没在自己塔位");
-                v.Hint("记住换位，暂不踩塔。"+d.TowerHint(Self));
+                v.Hint("记住换位，暂不踩塔。"+d.TowerHint(Self),d.IsLight(Self)?"本人有光":"本人无光");
             });
             Projection(360.9,false);
             At(366.1,"收起双岛",v=>{v.ClearTowers();DreamSplit(v,false);});
@@ -300,7 +301,8 @@ namespace Simulant.Content.M12s
                     int m=d.Line[i]; var p=Dream.Clock(m,10);
                     v.Place(m,p,Face(p,Center)); v.Tether(m,i,0x175);
                 }
-                v.Hint("你接 "+Dream.Marks[d.Line[Self]]+" 线。"+d.Pattern,"你接 "+Dream.Marks[d.Line[Self]]+" 线。");
+                v.Hint("你接 "+Dream.Marks[d.Line[Self]]+" 线。"+d.Pattern,
+                    "本人 "+Dream.Marks[d.Line[Self]]+(d.IsStack(d.Line[Self])?" 分摊线":" 大圈线"));
             });
             double start=366.3;
             for(int k=0;k<4;k++)
@@ -313,7 +315,8 @@ namespace Simulant.Content.M12s
                 string hint=outNow ? (mine<4?"去 2 点外放大圈":"去 3 点外放大圈")
                     : (mine<4?"留在 1 点方向":"留在 4 点方向")+(stack?"分摊":"躲大圈");
                 Step(start,hit,"分身线第"+(k+1)+"次",DreamTargets(i=>d.Round(i,round)),0,
-                    Dream.Marks[k]+"、"+Dream.Marks[k+4]+" 线，"+hint,round==3?390:hit+.10);
+                    Dream.Marks[k]+"、"+Dream.Marks[k+4]+" 线，"+hint,round==3?390:hit+.10,
+                    Dream.Marks[k]+"、"+Dream.Marks[k+4]+(stack?" 分摊点名":" 大圈点名"));
                 At(start,"分身线点名",v=>{
                     for(int m=round;m<8;m+=4)v.Icon(Array.IndexOf(d.Line,m),stack?0x145u:0x17Fu);
                 });
@@ -362,7 +365,8 @@ namespace Simulant.Content.M12s
                 {
                     v.Place(-1,Center,(float)Math.PI);
                     v.Map(1,16,8);
-                    v.Hint("承接前半记忆："+d.Replay+"。"+(d.VerticalA?"A":"C")+" 上下刀");
+                    v.Hint("承接前半记忆："+d.Replay+"。"+(d.VerticalA?"A":"C")+" 上下刀",
+                        "前半记忆　"+(d.CardFirst?"正点先":"斜点先")+"　"+(d.VerticalA?"A":"C")+" 上下刀　"+(d.IsLight(Self)?"本人有光":"本人无光"));
                 }
             });
             Step(LateStart?391:389,395.5,"回本组平台",DreamTargets(i=>Dream.Island(Dream.Side(i))),0,
@@ -405,7 +409,8 @@ namespace Simulant.Content.M12s
                     }
                 }
                 v.Hint(kind==Dream.Fire?"热病五秒，停步":kind==Dream.Earth?"离开土塔石笋":
-                    kind==Dream.Dark?"暗塔近线，死宣由练习自动解除":"风塔远线，落在对岛",kind==Dream.Dark?"死宣由练习自动解除":null);
+                    kind==Dream.Dark?"暗塔近线，死宣由练习自动解除":"风塔远线，落在对岛",
+                    kind==Dream.Dark?"暗塔近线，死宣由练习自动解除":kind==Dream.Wind?"风塔远线":kind==Dream.Fire?"火塔热病":"土塔石笋");
             });
             At(400.5,"死宣激光与风塔击退",v=>{
                 var pos=v.Pos;
@@ -490,7 +495,7 @@ namespace Simulant.Content.M12s
             At(423,"剩余两分身跳岛",v=>{
                 v.Place(d.AbsorbA?1:0,safePoint,Face(safePoint,Center));
                 v.Place(2,danger,Face(danger,Center));
-                v.Say("扇形分身在"+d.Portal);
+                v.Hint("扇形分身在"+d.Portal,"扇形分身在"+(d.WestSafe?"D 岛":"B 岛"));
             });
             Step(424,431.55,"准备回绿场",DreamTargets(i=>Dream.Island(Dream.Side(i)*(d.Element(i)==Dream.Wind?-1:1))),
                 0,"回到本岛与大场地交集",432.95);

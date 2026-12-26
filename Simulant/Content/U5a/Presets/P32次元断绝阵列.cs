@@ -210,8 +210,10 @@ namespace Simulant.Content.U5a.Presets
         {
             for(int slot=0;slot<8;slot++)
                 Party[slot].ActorControl(ActorControlCategory.TargetIcon,(uint)(78+_numbers[slot]),Party[slot].Id);
-            if(!ShowGuidance)return;
             int n=_numbers[MySlot];
+            if(EntityManager.BlindPractice)
+                Speak("次元断绝　你是 "+n+" 号。");
+            if(!ShowGuidance)return;
             int wave=Array.FindIndex(FirstSoaker,x=>x==n || x+1==n);
             string extra=n==_plan.JumpNumber?"。你引超级跳跃":n==_plan.RayNumber?"。你引末世宣言":"";
             Speak("你是 "+n+" 号，去"+(n%2==1?"西":"东")+"侧"+

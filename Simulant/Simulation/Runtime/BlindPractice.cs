@@ -33,15 +33,10 @@ namespace Simulant.Simulation.Runtime
 
         internal bool HidePartyCue(uint actor) => _otherMembers?.Contains(actor) == true;
 
-        // 保留双向个人连线和场景内 NPC 之间的机制。其他队员间的线不应泄露位置。
+        // 首领发出的线需要可见（例如待拦截的枪线），队员发出的线只保留与本人相关的。
         internal bool HideTether(uint source, uint target)
-            => source != _localMember && target != _localMember &&
-                (HidePartyCue(source) || HidePartyCue(target));
+            => target != _localMember && HidePartyCue(source);
 
-        // 盲练不把模拟小队写入原生队伍栏，避免经队伍栏看到他人的状态。
-        // 仇恨、技能和机制仍使用完整的会话小队。
-        private bool PartyReady => (_otherMembers != null && Party.Count > 1) ||
-            _partyService?.IsOwnedBy(this) == true;
     }
 
     public sealed partial class SimActor

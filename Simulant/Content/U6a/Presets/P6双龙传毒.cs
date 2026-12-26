@@ -37,7 +37,7 @@ namespace Simulant.Content.U6a.Presets
                 int holder = _vow.Holders[0];
                 VowHit(0, holder);
                 GiveVow(0, times);
-                GameChat.SendEcho("［首毒］" + string.Join(" → ", _vow.Holders.Select(i => Roles[i])) + "。");
+                GuideEcho("［首毒］" + string.Join(" → ", _vow.Holders.Select(i => Roles[i])) + "。");
             }, "灭杀的誓言首毒");
         }
 
@@ -57,6 +57,14 @@ namespace Simulant.Content.U6a.Presets
         {
             float duration = pass < 4 ? (float)(times[pass+1]-times[pass]) + .15f : 34;
             Party[_vow.Holders[pass]].SetStatus(Vow, duration, source:_dark);
+            CueVow(pass);
+        }
+
+        private void CueVow(int pass)
+        {
+            int holder = _vow.Holders[pass];
+            bool mine = holder == PlayerSlot - 1;
+            BlindCue($"［灭杀的誓言］{(pass == 0 ? "首毒" : $"第 {pass} 传")}　{Roles[holder]}{(mine ? "（你）" : "")}", banner:mine);
         }
 
         private void RestoreRelay(int previous, double[] times)
@@ -66,7 +74,8 @@ namespace Simulant.Content.U6a.Presets
             for (int i=1; i<=previous; ++i)
                 if (times[i]+100 > 0)
                     Party[_vow.Holders[i-1]].SetStatus(Immunity, (float)(times[i]+100), source:_dark);
-            GameChat.SendEcho("［传毒接续］" + string.Join(" → ", _vow.Holders.Skip(previous).Select(i=>Roles[i])) + "。");
+            CueVow(previous);
+            GuideEcho("［传毒接续］" + string.Join(" → ", _vow.Holders.Skip(previous).Select(i=>Roles[i])) + "。");
         }
 
         private void AddPass(SimTimeline tl, int pass, double[] times, double prepare)
@@ -75,7 +84,7 @@ namespace Simulant.Content.U6a.Presets
             tl.At(prepare, () =>
             {
                 string area = pass == 4 ? "留在北墙，其余人向南" : "场中交接，其余人远离";
-                GuideEcho($"［第 {pass} 传］{Roles[source]} → {Roles[target]}，{area}。",$"［第 {pass} 传］{Roles[source]} → {Roles[target]}。");
+                GuideEcho($"［第 {pass} 传］{Roles[source]} → {Roles[target]}，{area}。");
                 MoveTeam(i => _vow.Meet(pass,i), times[pass]);
             }, $"第{pass}传站位");
             tl.At(times[pass], () =>
@@ -113,7 +122,8 @@ namespace Simulant.Content.U6a.Presets
                 _white.Entity.SetNetworkVitals(darkHigh ? lower : lower+500000);
                 MoveTeam(P6VowPlan.Stack,hit);
                 GuideEcho("［" + name + "］MT 组跟 H1 北，ST 组跟 H2 南，四人分摊。" +
-                    (Balance == 0 ? "队友自动修血。" : "选中血量较高的" + (darkHigh ? "邪龙" : "圣龙") + "协助修血。"), "［" + name + "］");
+                    (Balance == 0 ? "队友自动修血。" : "选中血量较高的" + (darkHigh ? "邪龙" : "圣龙") + "协助修血。"));
+                BlindCue($"［{name}］分摊点名　H1{(PlayerSlot == 3 ? "（你）" : "")}、H2{(PlayerSlot == 4 ? "（你）" : "")}");
             }, name+"读条");
             // 只读模拟场景中的目标，以切换目标练习代替真实输出。
             tl.Repeat(start+.3, .2, 39, n =>

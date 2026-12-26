@@ -213,10 +213,15 @@ namespace Simulant.Content.U5a.Presets
             _chaser.ActorControl(ActorControlCategory.SetAnimationState, 1, 1);
             for (int slot = 0; slot < 8; slot++)
                 Party[slot].ActorControl(ActorControlCategory.TargetIcon, (uint)(78 + _numbers[slot]), Party[slot].Id);
-            if (Guidance == 1 && !EntityManager.BlindPractice)
+            if (Guidance == 1 || EntityManager.BlindPractice)
             {
                 int n = MyMark;
                 string group = n == 1 || n == 2 || n == 5 || n == 6 ? "1256" : "3478";
+                if (EntityManager.BlindPractice)
+                {
+                    Speak("限界突破　你是 " + n + " 号，" + group + " 组。");
+                    return;
+                }
                 Speak("你是 " + n + " 号，跟随 " + group + " 组。先等" + CompassDirection(_plan.MovePoint(n, 0) - TeaLimitCutPlan.Center) + "侧第一炮炸过，再顺时针追地火。");
             }
         }

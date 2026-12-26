@@ -127,7 +127,8 @@ namespace Simulant.Content.M12s
             });
             string duty = M12Opening.Melee(Self) ? (m.NeedFire[Self] ? "内火分摊" : "内暗分散")
                 : m.NeedFire[Self] ? "外火靠边分摊" : Self<4 ? "外暗贴边" : "外暗往正点多走";
-            Step(54.4,61.35,"火暗换组",m.Final,2.7f,duty+"，去 "+M12Opening.Side(m.Final[Self])+" 方向",62.88);
+            Step(54.4,61.35,"火暗换组",m.Final,2.7f,duty+"，去 "+M12Opening.Side(m.Final[Self])+" 方向",62.88,
+                m.NeedFire[Self] ? "火组" : "暗组");
             OpeningVolley(m,true,58.45);
             At(63.25,"收回一运分身",v=>{for(int i=0;i<8;i++)v.Hide(i);});
             AddSobat(65.0);

@@ -56,7 +56,7 @@ namespace Simulant.Content.U6a.Presets
 
         private void GigaflareMarks(Vector2[] impacts, int first, int end)
         {
-            if (EntityManager.BlindPractice || !CanMarkGigaflares || !Session.IsCurrentAttempt(Scheduler) || Session.Result.HasValue) return;
+            if (!CanMarkGigaflares || !Session.IsCurrentAttempt(Scheduler) || Session.Result.HasValue) return;
             try { _gigaflareNumbers.Show(impacts,first,end); }
             catch (Exception e) { _host.LogWarning("十亿核爆数字标显示失败，保留预兆和顺序提示。" + e.Message); }
         }
@@ -139,7 +139,10 @@ namespace Simulant.Content.U6a.Presets
                     {
                         _fight.GigaflareMarks(impacts,0,round+1);
                         if (round == 2)
+                        {
+                            _fight.BlindCue("［十亿核爆］起读正面为 12 点　爆点 " + order, banner:false);
                             _fight.GigaflareNotice("起读正面为 12 点　爆点 " + order + "　" + rotation + "绕");
+                        }
                     }, name + $"显示第 {round + 1} 个数字标");
                     timeline.At(moveStart, () =>
                     {

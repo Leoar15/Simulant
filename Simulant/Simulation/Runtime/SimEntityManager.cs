@@ -37,6 +37,7 @@ namespace Simulant.Simulation.Runtime
         internal bool EnterCombatOnHostileAction { get; set; }
         private bool _isClearing;
         private SimPartyService _partyService;
+        private bool PartyReady => _partyService?.IsOwnedBy(this) == true;
         private Character _combatPlayerToRestore;
         private SimScheduledAction _partyEnmityPoll;
         private SimScheduledAction _enemyListPoll;
@@ -182,11 +183,9 @@ namespace Simulant.Simulation.Runtime
                 if (_partyService != null && !ReferenceEquals(_partyService, service) && _partyService.IsOwnedBy(this))
                     throw new InvalidOperationException("本会话已借用另一个小队列表，必须先恢复。");
 
-                if (!BlindPractice)
-                {
-                    _partyService = service;
-                    service.Show(this, Party);
-                }
+                // 盲练只过滤场上的模型和提示，原生小队栏仍需完整名单才能显示状态。
+                _partyService = service;
+                service.Show(this, Party);
                 CombatLog?.Party(Party);
             }
         }
@@ -550,10 +549,10 @@ namespace Simulant.Simulation.Runtime
                     _partyEnmity.Remove(actor);
                     foreach (var scores in _partyEnmity.Values)
                         scores.Remove(actor);
-                    if (Party.Remove(actor) && (BlindPractice || _partyService?.IsOwnedBy(this) == true))
+                    if (Party.Remove(actor))
                     {
                         _otherMembers?.Remove(actor.Id);
-                        CombatLog?.Party(Party);
+                        if (PartyReady) CombatLog?.Party(Party);
                     }
                 }
             }

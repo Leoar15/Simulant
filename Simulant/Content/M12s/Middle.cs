@@ -54,7 +54,7 @@ namespace Simulant.Content.M12s
                 for(int i=0;i<8;i++)v.Tether(i,slot[i],0x175);
             });
             Step(100,104.9,"认影子",BySlot(i=>Vector2.Lerp(Center,Shadows[clock[i]],.45f)),0,
-                "你的影子在 "+ClockFace[mine]+"，记住位置");
+                "你的影子在 "+ClockFace[mine]+"，记住位置",cue:"你的影子　"+ClockFace[mine]);
             At(103,"记录影子",v=>{
                 for(int i=0;i<8;i++){v.Untether(i,0x175);}
             });
@@ -80,10 +80,13 @@ namespace Simulant.Content.M12s
                 for(int i=0;i<7;i++)v.Tether(actor(i),holder[i],kind[i]);
             });
             int goal=take[mine];
+            // 隐藏他人连线后，仍需看得到各分身发出的线型。仅列出随机排列，不指定接哪根。
+            string lines=string.Join("、",kind.Take(6).Select(id=>id==0x16F?"扇形":id==0x170?"大圈":"分摊"));
             Step(114.56,122.4,"接线",BySlot(s=>{
                 int a=take[Array.IndexOf(slot,s)];
                 return a<0 ? P(0,5.5f) : Vector2.Lerp(Sources[a],Center,.055f);
-            }),0,ClockFace[mine]+" 影子　"+job[mine]+(goal<0?"":"，贴近"+SourceNames[goal]));
+            }),0,ClockFace[mine]+" 影子　"+job[mine]+(goal<0?"":"，贴近"+SourceNames[goal]),
+                cue:ClockFace[mine]+" 影子　分身线从北顺时针："+lines);
             // 靠近发线端可换线。所有权独立更新；锁定时检查本人是否多接、少接或接错。
             for(int tick=0;tick<32;tick++)
                 At(114.72+.245*tick,"接线检查",v=>{
@@ -123,7 +126,8 @@ namespace Simulant.Content.M12s
                 P(0,18.6f),P(-18.3f,3.2f),P(-6.8f,-16.7f),P(-2.35f,-18.6f)};
             var aim=new[]{"A 点引跳","北偏右引炎波","东北引炎波","东偏南放大圈","最南引大圈","西偏南放大圈","西北引炎波","北偏左引炎波"};
             BossCast(122.7,5.7,0xB4E3,"落火飞溅",(float)Math.PI);
-            Step(122.55,128.4,"落火飞溅",BySlot(s=>jump[clock[s]]),1.95f,ClockFace[mine]+" 影子　"+aim[mine]);
+            Step(122.55,128.4,"落火飞溅",BySlot(s=>jump[clock[s]]),1.95f,ClockFace[mine]+" 影子　"+aim[mine],
+                cue:ClockFace[mine]+" 影子　"+(mine==0?"本体线":mine==4?"无线":mine==1||mine==7?"扇形线":mine==2||mine==6?"分摊线":"大圈线"));
             At(126.6,"引跳落点",v=>v.Ring(NorthJump,5,1.8));
             At(128.55,"炎波锁向",v=>{
                 v.Place(-1,NorthJump,(float)Math.PI);
@@ -316,7 +320,8 @@ namespace Simulant.Content.M12s
             var boss=P(firstDonut==0?4:-4,-3.5f);
             At(224.1,"首领跟进",v=>v.Place(-1,boss,(float)Math.PI));
             BossCast(224.2,5,near?0xB52Bu:0xB52Cu,near?"阴界近景":"阴界远景",(float)Math.PI);
-            Tell(224.25,(near?"阴界近景":"阴界远景")+"　先躲第二轮");
+            string outlook=near?"阴界近景":"阴界远景";
+            At(224.25,outlook+"　先躲第二轮",v=>v.Hint(outlook+"　先躲第二轮",outlook+"　"+(blue[Self]?"红 α":"蓝 β")));
             var approach=BySlot(s=>boss+new Vector2((s%4-1.5f)*.55f,(blue[s]!=near?0:10)+s/4*.6f));
             Step(225,229.2,"阴界四人分摊",approach,0,(blue[Self]?"现在红 α　避开分摊":"现在蓝 β　四人分摊")+
                 (blue[Self]!=near?"，进首领脚下":"，去南侧远离首领"));
