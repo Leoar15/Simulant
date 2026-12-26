@@ -116,7 +116,7 @@ namespace Simulant.Content.U6a.Presets
             // A shared stage starts where the last stage ended. Give the player time to reach the conga;
             // no player teleport after entry, including at the PlayStation transition.
             if(!IsStage) for(int t=0;t<8;t++) Actor(t).Pos=DothPlan.Center;
-            GameChat.SendEcho(UseMoogleGuide ? "［莫古力死刻］以第一名斧骑为北，横排 MT ST H1 H2 D1 D2 D3 D4。死宣往北一步，白圈往南一步。" :
+            GuideEcho(UseMoogleGuide ? "［莫古力死刻］以第一名斧骑为北，横排 MT ST H1 H2 D1 D2 D3 D4。死宣往北一步，白圈往南一步。" :
                 "［死刻］斧骑为北，往其面前东西排队。左起 MT ST D1 D2 D3 D4 H1 H2；死宣靠南，无死宣靠北。");
             var tl=new SimTimeline();
             tl.At(0,()=>_thordan.Cast(0x6B92u,target:_thordan,castTime:3.7f,executeOnFinish:false),"死刻读条");
@@ -126,7 +126,7 @@ namespace Simulant.Content.U6a.Presets
                 PlaceFullNpc(_wings,FullDothPlan.Bearing(90*_quarter+270,23));
                 for(int i=0;i<3;i++)PlaceFullNpc(_lines[i],FullDothPlan.Bearing(90*_quarter+60*i,23));
                 for(int t=0;t<8;t++)MoveBot(t,QueueSpot(t),2,3.15);
-                if(ShowDirection!=0)GameChat.SendEcho("［死刻］本次以地图"+Cardinals[_quarter]+"为北。");
+                if(ShowDirection!=0)GuideEcho("［死刻］本次以地图"+Cardinals[_quarter]+"为北。");
             },"斧骑与冲锋阵形");
             tl.At(FullDothPlan.Storm,()=>_thordan.ExecuteActionEffect(0x6B94u,_thordan,0,Enumerable.Range(0,4).Select(Actor),8),"死亡风暴");
             tl.At(FullDothPlan.Dooms,()=>{
@@ -136,7 +136,7 @@ namespace Simulant.Content.U6a.Presets
                     MoveBot(t,p,.55,1.0);
                 }
                 int me=Array.IndexOf(_slots,PlayerSlot-1);
-                if(ShowDirection!=0)GameChat.SendEcho("［死刻］你在"+(me<4?"死宣":"无死宣")+"组，从相对西向东数第"+(Rank(me)+1)+"人。");
+                if(ShowDirection!=0)GuideEcho("［死刻］你在"+(me<4?"死宣":"无死宣")+"组，从相对西向东数第"+(Rank(me)+1)+"人。");
             },"四人死亡宣告");
             tl.At(12.85,()=>RouteFull(0,4,9),"八人分散引导");
             tl.At(13.14,()=>_warrior.Cast(0x63D5u,target:_warrior,castTime:4.0f,executeOnFinish:false),"地震起手");
@@ -298,7 +298,7 @@ namespace Simulant.Content.U6a.Presets
             _eyeOpen=true;
             bool native=PlayEyeTimeline(0x2,()=>PlayMapEffect((uint)_eyeOctant,0x2,0x1));
             if(!native)ShowEyeVfx("b2418eyen_h1.avfx");
-            if(!native || ShowDirection!=0)
+            if(!native || (ShowDirection!=0 && !EntityManager.BlindPractice))
                 GameChat.SendEcho("［死刻双凝视］按地图方向，场边龙眼在"+EyeDirections[_eyeOctant]+"，骑神在"+EyeDirections[_bossOctant]+"。");
         }
         private void FlashFullEye()

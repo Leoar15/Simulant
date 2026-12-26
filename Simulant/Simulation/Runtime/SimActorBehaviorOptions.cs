@@ -2,12 +2,13 @@ using System;
 
 namespace Simulant.Simulation.Runtime
 {
-    /// <summary>模拟队员开始走位的时机。旧配置沿用教学模式。</summary>
+    /// <summary>模拟队员的走位和显示方式。旧配置沿用教学模式。</summary>
     public enum AiMovementMode
     {
         Teaching = 0,
         Realistic = 1,
-        Independent = 2
+        Independent = 2,
+        Blind = 3
     }
 
     /// <summary>假玩家的可选行为；每名角色持有自己的副本，不接管真实玩家。</summary>
@@ -18,13 +19,12 @@ namespace Simulant.Simulation.Runtime
         public double IdleRadius { get; set; } = 3;
         /// <summary>相对直达方向的初始偏角上限，单位为度。</summary>
         public double RouteAngleDegrees { get; set; } = 30;
-        /// <summary>教学模式下，允许模拟队员延后到位。紧急走位仍立即出发。</summary>
+        /// <summary>教学和盲练模式下，允许模拟队员延后到位。紧急走位仍立即出发。</summary>
         public bool DelayArrival { get; set; } = true;
 
         internal SimActorBehaviorOptions Copy()
         {
-            if (MovementMode != AiMovementMode.Teaching && MovementMode != AiMovementMode.Realistic &&
-                MovementMode != AiMovementMode.Independent)
+            if (!Enum.IsDefined(typeof(AiMovementMode), MovementMode))
                 throw new ArgumentOutOfRangeException(nameof(MovementMode), "AI 走位模式无效。");
 
             if (double.IsNaN(IdleRadius) || double.IsInfinity(IdleRadius) || IdleRadius < 0 || IdleRadius > 3)

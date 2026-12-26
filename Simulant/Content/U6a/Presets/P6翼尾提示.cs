@@ -47,16 +47,16 @@ namespace Simulant.Content.U6a.Presets
         internal static Vector2 LaneOrigin(bool wing, int lane)
             => new Vector2(78, 100 + (wing ? (lane == 0 ? -14.5f : 14.5f) : 0));
 
-        // 27947/27949 只负责邪龙本体动作。27948/27950 自带矩形预兆，随本体起读立即显示。
-        internal static void CastLanes(SimActor[] helpers, int first, bool wing, float seconds)
+        // 27947/27949 保留本体读条和动作。27948/27950 的辅助读条会提前画出整条矩形，
+        // 因此这里只预置辅助实体和日志，实际范围在每个预设的命中节点绘制。
+        internal static void PrepareLanes(SimActor[] helpers, int first, bool wing, float seconds)
         {
             for (int i = 0; i < (wing ? 2 : 1); ++i)
             {
                 var actor = helpers[first + i];
                 var origin = new Vector3(LaneOrigin(wing, i), 0);
                 actor.ActorSetPos(origin, East);
-                actor.Cast(wing ? 27948u : 27950u, omenDelay: 0, target: actor,
-                    omenPosition: origin, omenHeading: East, castTime: seconds, executeOnFinish: false);
+                actor.LogHelperCast(wing ? 27948u : 27950u, seconds, origin, East);
             }
         }
 
@@ -66,32 +66,41 @@ namespace Simulant.Content.U6a.Presets
         internal static string Formation(bool wing, int startZ)
             => wing ? "中线排开" : (startZ < 0 ? "南" : "北") + "侧排开";
 
-        // 圣翼和邪炎俯冲没有技能自带的地面预兆。general02f 的横向缩放取半宽。
-        internal static void ShowHalf(object owner, Vector2 origin, float heading, float length, double seconds)
+        // general02f 的横向缩放取半宽。短显没有判定逻辑，不能影响实际伤害或走位。
+        internal const double ImpactSeconds = .55;
+
+        internal static void FlashLanes(object owner, bool wing)
+        {
+            for (int i = 0; i < (wing ? 2 : 1); ++i)
+                FlashArea(owner, LaneOrigin(wing, i), East, 50, wing ? 10.5f : 8f);
+        }
+
+        internal static void FlashArea(object owner, Vector2 origin, float heading, float length, float halfWidth = 11)
         {
             try
             {
                 VfxManager.ShowOmen("general02f", new Vector3(origin, 0), heading,
-                    new Vector3(11, length, 1), seconds, owner);
+                    new Vector3(halfWidth, length, 1), ImpactSeconds, owner);
             }
             catch (Exception error)
             {
-                PluginHost.Instance?.LogWarning("双龙半场预兆显示失败：" + error.Message);
+                PluginHost.Instance?.LogWarning("双龙判定范围显示失败：" + error.Message);
             }
         }
 
-        internal static void ClearHalves(object owner)
+        internal static void ClearImpacts(object owner)
         {
             try { VfxManager.Remove(owner); }
             catch (Exception error)
             {
                 // 定时预兆清理失败时，VfxManager 会重试；不打断后续练习。
-                PluginHost.Instance?.LogWarning("双龙半场预兆清理失败：" + error.Message);
+                PluginHost.Instance?.LogWarning("双龙判定范围清理失败：" + error.Message);
             }
         }
 
         internal static void Announce(DsrGuideLogic logic, string text)
         {
+            if (logic.EntityManager.BlindPractice) return;
             var scheduler = logic.Scheduler;
             var session = logic.Session;
             if (!session.IsCurrentAttempt(scheduler) || session.Result.HasValue) return;

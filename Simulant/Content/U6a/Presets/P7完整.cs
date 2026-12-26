@@ -158,7 +158,7 @@ namespace Simulant.Content.U6a.Presets
 
             timeline.At(0.93, () =>
             {
-                GameChat.SendEcho(UseMoogleGuide ?
+                GuideEcho(UseMoogleGuide ?
                     "［莫古力·无尽顿悟剑］左、右、后塔首轮 H1/H2/MT，次轮 D3/D4/ST，D1、D2 留在塔外。" :
                     "［无尽顿悟剑］左、右、后塔依次为首轮 H1/H2/D1、次轮 D2/D3/D4。双坦留在塔外。");
                 for (var i = 0; i < firstSoakers.Length; i++)

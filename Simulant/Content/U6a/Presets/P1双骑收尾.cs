@@ -19,7 +19,7 @@ namespace Simulant.Content.U6a.Presets
             AddHealInterrupt(timeline,105.41,3);
             timeline.At(84.8,()=>{
                 for(int slot=0;slot<8;slot++) MoveBot(slot,Point(slot,2.5f),3.6,11);
-                Say("天火结束，回场中。第二次打断后看斧骑的钢铁或月环。");
+                Guide("天火结束，回场中。第二次打断后看斧骑的钢铁或月环。");
             },"天火后回中");
             timeline.At(94.17,()=>_sword.Cast(25300u,target:_sword,castTime:4,executeOnFinish:false),"双骑第三次至圣读条");
             bool outwards=false;
@@ -28,7 +28,7 @@ namespace Simulant.Content.U6a.Presets
                 _axe.ActorSetPos(new Vector3(C,0),0);
                 _axe.Cast(outwards?25307u:25306u,target:_axe,castTime:5,executeOnFinish:false);
                 for(int slot=0;slot<8;slot++) MoveBot(slot,Point(slot,outwards?8.5f:3f),4,6);
-                if(Hints==0) Say(outwards?"全维空间，出 6 米。":"无维空间，进 6 米。");
+                if(ShowHints) Say(outwards?"全维空间，出 6 米。":"无维空间，进 6 米。");
             },"双骑随机钢铁月环读条");
             timeline.At(98.17,()=>Effect(_sword,25300u,_sword,0,Enumerable.Range(0,8)),"双骑第三次至圣");
             timeline.At(100.18,()=>{

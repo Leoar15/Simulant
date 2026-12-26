@@ -230,7 +230,8 @@ namespace Simulant.Content.U6b.Presets
         {
             try
             {
-                VfxManager.ShowLockOn(Party[slot].Address, marker);
+                if (!EntityManager.HidePartyCue(Party[slot].Id))
+                    VfxManager.ShowLockOn(Party[slot].Address, marker);
             }
             catch (Exception error)
             {

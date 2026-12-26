@@ -66,7 +66,8 @@ namespace Simulant.Simulation.Runtime
                 var source = _spawner.Provider.GetMyself();
                 if (entityId != SimCombatLog.NoTarget && _scheduler.CurrentScope != _scheduler.RootScope)
                     _stageMarkers.Add(marker);
-                GameMarkers.Mark(marker, entityId, source?.Id ?? MarkingController.NoTarget);
+                GameMarkers.Mark(marker, HidePartyCue(entityId) ? MarkingController.NoTarget : entityId,
+                    source?.Id ?? MarkingController.NoTarget);
 
                 if (_simMarkers.TryGetValue(marker, out var previous) && previous != entityId)
                     CombatLog?.Mark(false, (int)marker, source, previous, FindLogActor(previous));
@@ -181,8 +182,11 @@ namespace Simulant.Simulation.Runtime
                 if (_partyService != null && !ReferenceEquals(_partyService, service) && _partyService.IsOwnedBy(this))
                     throw new InvalidOperationException("本会话已借用另一个小队列表，必须先恢复。");
 
-                _partyService = service;
-                service.Show(this, Party);
+                if (!BlindPractice)
+                {
+                    _partyService = service;
+                    service.Show(this, Party);
+                }
                 CombatLog?.Party(Party);
             }
         }
@@ -214,9 +218,8 @@ namespace Simulant.Simulation.Runtime
             {
                 EnsureAcceptingEntities();
 
-                var partyShown = _partyService?.IsOwnedBy(this) == true;
                 var solo = Party.Count == 1 && Party[0]?.IsActive == true && Party[0].Entity.Identity.Slot == 0;
-                if (!target.IsActive || (!partyShown && !solo))
+                if (!target.IsActive || (!PartyReady && !solo))
                     throw new InvalidOperationException("请先准备模拟小队或单人练习者，并指定有效目标。");
 
                 if (enmity?.Length != Party.Count || enmity.Any(value => value < 0 || value > 100))
@@ -283,7 +286,7 @@ namespace Simulant.Simulation.Runtime
                     target.Entity.Identity.Slot < 2 || target.Entity.Identity.Slot >= 200 || (target.Entity.Identity.Slot & 1) != 0))
                     throw new ArgumentException("战斗目标必须是本会话拥有的有效网络战斗 NPC。", nameof(target));
 
-                if (target != null && Party.Count > 1 && _partyService?.IsOwnedBy(this) == true && !_partyEnmity.ContainsKey(target))
+                if (target != null && Party.Count > 1 && PartyReady && !_partyEnmity.ContainsKey(target))
                     RegisterPartyEnmity(target, DefaultPartyEnmity.Take(Party.Count).ToArray());
                 _behaviors.SetTarget(target);
                 if (target == null)
@@ -547,8 +550,11 @@ namespace Simulant.Simulation.Runtime
                     _partyEnmity.Remove(actor);
                     foreach (var scores in _partyEnmity.Values)
                         scores.Remove(actor);
-                    if (Party.Remove(actor) && _partyService?.IsOwnedBy(this) == true)
+                    if (Party.Remove(actor) && (BlindPractice || _partyService?.IsOwnedBy(this) == true))
+                    {
+                        _otherMembers?.Remove(actor.Id);
                         CombatLog?.Party(Party);
+                    }
                 }
             }
         }
@@ -667,6 +673,8 @@ namespace Simulant.Simulation.Runtime
                 {
                     _actors.Clear();
                     Party.Clear();
+                    _otherMembers = null;
+                    _localMember = 0;
                     _enemyEntries.Clear();
                     _partyEnmity.Clear();
                 }

@@ -56,6 +56,8 @@ namespace Simulant.Simulation
                 var actor = Party[slot];
                 if (actor.Entity.Identity.Slot == 0)
                     PracticePersonalMistakes++;
+                if (EntityManager.HidePartyCue(actor.Id))
+                    continue;
                 try
                 {
                     VfxManager.ShowLockOn(actor.Address, "m0489trg_b0c");
@@ -472,12 +474,14 @@ namespace Simulant.Simulation
             EntityManager.SpawnNetworkParty(specs, ids =>
             {
                 ids[myPartyIdx - 1] = myself.Id;
+                EntityManager.RegisterBlindParty(ids, myself.Id);
                 TriggernometryPartyVariables.Write(ids, partyNames, partyJobs, myPartyIdx, _host.LogWarning);
             }, (slot, player) =>
             {
                 members[slot] = player;
                 if (Session.LinkedRound?.IsRemote(slot + 1) == true)
                     player.IsRemoteParticipant = true;
+                player.RefreshBlindModel();
                 actorReady();
             });
         }

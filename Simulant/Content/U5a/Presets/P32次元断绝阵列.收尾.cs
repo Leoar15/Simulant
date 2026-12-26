@@ -83,7 +83,7 @@ namespace Simulant.Content.U5a.Presets
                 for (int slot = 0; slot < 8; slot++)
                     if (slot != MySlot)
                         Party[slot].MoveNetworkForMechanic(WormholeFinishPlan.Center + new Vector2((slot % 4 - 1.5f) * .35f, slot / 4 * .4f), 60, _origin + 40.7);
-                if (Guidance != 0) Speak("八号冲锋已过，回中场八人分摊。");
+                if (ShowGuidance) Speak("八号冲锋已过，回中场八人分摊。");
             }, "分摊前回中");
             timeline.At(37.1, () =>
             {
@@ -96,7 +96,7 @@ namespace Simulant.Content.U5a.Presets
                     var actor = Party[slot];
                     actor.ActorControl(ActorControlCategory.TargetIcon, 65, actor.Id);
                 }
-                if (Guidance != 0)
+                if (ShowGuidance)
                     Speak("先分摊。计数时双坦带低顺位标去北，双奶带高顺位标去南，无标 DPS 留在东西。点名 D" +
                         (Math.Min(_firstCount,_secondCount)-3) + "、D" + (Math.Max(_firstCount,_secondCount)-3) + "。");
             }, "导弹齐发");

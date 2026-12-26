@@ -1,4 +1,5 @@
 using Simulant.Game;
+using Simulant.Game.Data;
 using Simulant.Game.FFCS.Client.Game.Network;
 using Simulant.Game.FFCS.Client.Network;
 using Simulant.Game.FFCS.Client.UI;
@@ -13,6 +14,14 @@ namespace Simulant.Simulation.Runtime
     {
         internal SimCombatLog CombatLog { get; set; }
         internal Func<uint, Core.Entity.Character> FindLogActor { get; set; }
+
+        // 只用于无可见读条的辅助判定。保留时间轴日志，不让客户端自动绘制提前预兆。
+        internal void LogHelperCast(uint actionId, float seconds, Vector3 origin, float heading)
+        {
+            if (CombatLog?.Enabled == true &&
+                GameDataService.Instance.GetSheet<Lumina.Excel.Sheets.Action>().TryGetRow(actionId, out var action))
+                CombatLog.Cast(Entity, action, Entity, seconds, origin, heading);
+        }
 
         public void ExecuteActionEffect<TActionEnum>(TActionEnum actionId, SimActor target, float? heading = null,
             IEnumerable<SimActor> hitTargets = null, int? packetTargetCapacity = null)
@@ -128,7 +137,14 @@ namespace Simulant.Simulation.Runtime
         /// <summary>调用普通 ActorControl，按类别生成解析插件或 OverlayPlugin 对应的日志。</summary>
         public IntPtr ActorControl(ActorControlCategory category, uint a1 = 0, uint a2 = 0, uint a3 = 0, uint a4 = 0)
         {
-            var result = Entity.ActorControl(category, a1, a2, a3, a4);
+            // 只过滤本机演出，日志和机制仍使用原始事件。覆盖同槽时须移除旧的个人连线。
+            IntPtr result;
+            if (category == ActorControlCategory.TargetIcon && a1 != 0 && Manager.HidePartyCue(Id))
+                result = IntPtr.Zero;
+            else if (category == ActorControlCategory.Tether && Manager.HideTether(Id, a3))
+                result = Entity.ActorControl(ActorControlCategory.TetherCancel, a1);
+            else
+                result = Entity.ActorControl(category, a1, a2, a3, a4);
             if (CombatLog?.Enabled != true)
                 return result;
 

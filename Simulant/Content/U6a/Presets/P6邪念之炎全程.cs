@@ -32,7 +32,7 @@ namespace Simulant.Content.U6a.Presets
             new ComboBoxOption<int>(nameof(P6邪念之炎全程Logic.WingTail),"翼尾",0,new Map<int>{
                 [0]="随机",[1]="燃烧之翼",[2]="燃烧之尾"}),
             new ComboBoxOption<int>(nameof(P6邪念之炎全程Logic.Guidance),"站位提示",1,new Map<int>{
-                [0]="仅告知末段队内优先位",[1]="提示起跑角与翼尾站位"})};
+                [0]="仅告知末段队内优先位",[1]="提示起跑角，翼尾判定时复盘站位"})};
     }
     internal sealed class P6邪念之炎全程Logic : P6DragonLogic
     {
@@ -128,7 +128,7 @@ namespace Simulant.Content.U6a.Presets
             }
             tl.At(P6WrothPlan.Spawn[1]+.03,()=>{
                 Group(_p.Route(0),P6WrothPlan.Stack[0]-.3);
-                if(Guidance==1)GameChat.SendEcho("［邪念］到"+(_p.StartX<0?"西":"东")+(_p.StartZ<0?"北":"南")+"角集合。"+P6邪念之炎全程.RouteHint);
+                if(Guidance==1)GuideEcho("［邪念］到"+(_p.StartX<0?"西":"东")+(_p.StartZ<0?"北":"南")+"角集合。"+P6邪念之炎全程.RouteHint);
             },"读第二批火球，整队选角");
             tl.At(P6WrothPlan.Stack[0]-8,()=>_black.Cast(27974,target:Party[_target[0]],castTime:8,executeOnFinish:false),"死亡轮回读条");
             tl.At(P6WrothPlan.Dive-5,()=>_white.Cast(27967,target:_white,omenHeading:_p.WhiteHeading,castTime:5,executeOnFinish:false),"圣力俯冲读条");
@@ -148,7 +148,6 @@ namespace Simulant.Content.U6a.Presets
             tl.At(P6WrothPlan.LaneVisual-5.5,CastLane,"燃烧之翼或尾读条");
             tl.At(P6WrothPlan.Blast[2]+.03,()=>{
                 Move(s=>_p.Final(Array.IndexOf(_order,s)),P6WrothPlan.Lane-.12);
-                if(Guidance==1)P6WingCue.Announce(this, P6WingCue.Attack(_p.Wing) + "　" + P6WingCue.Formation(_p.Wing, _p.StartZ));
             },UseMoogleGuide ? "回中朝向左散右摊" : "从安全区跑入西散东摊");
             tl.At(P6WrothPlan.LaneVisual,()=>_black.ExecuteActionEffect(_p.Wing?27947u:27949u,_black),"翼尾源动作");
             tl.At(P6WrothPlan.Lane,ResolveLane,"翼尾命中");
@@ -168,10 +167,10 @@ namespace Simulant.Content.U6a.Presets
             if (UseMoogleGuide)
             {
                 _marks.Apply(EntityManager, _order);
-                GameChat.SendEcho(P6MoogleMarks.Hint(ix, _p.StartZ));
+                GuideEcho(P6MoogleMarks.Hint(ix, _p.StartZ));
                 return;
             }
-            GameChat.SendEcho("［邪念末段分工］"+(ix<4?"西散，从西往东第"+(ix+1)+"位":(ix<6?"分摊标记":"无标协助")+"，东侧"+(ix%2==0?"近中组":"靠墙组"))+"。");
+            GuideEcho("［邪念末段分工］"+(ix<4?"西散，从西往东第"+(ix+1)+"位":(ix<6?"分摊标记":"无标协助")+"，东侧"+(ix%2==0?"近中组":"靠墙组"))+"。");
         }
         private void Show(int w)
         {
@@ -234,9 +233,7 @@ namespace Simulant.Content.U6a.Presets
         private void CastLane()
         {
             P6WingCue.CastWingTail(_black,_p.Wing,false);
-            P6WingCue.CastLanes(_h, 0, _p.Wing, 6.5f);
-            // 此时第三波十字火还没炸完，先报攻击方向，队伍移位时再报站位。
-            P6WingCue.Announce(this, P6WingCue.Attack(_p.Wing));
+            P6WingCue.PrepareLanes(_h, 0, _p.Wing, 6.5f);
         }
         private void ResolveLane()
         {
@@ -246,6 +243,8 @@ namespace Simulant.Content.U6a.Presets
                     FailureSeverity=MechanicFailureSeverity.Warning,Failed=PracticeAreaFailure("燃烧翼尾"),MaxPlayers=0,Heading=East,Visual=r=>h.ExecuteActionEffect(_p.Wing?27948u:27950u,h,East,hitTargets:r.HitActors)});
             }
             EntityManager.RunMechanic(new MechanicGroup(rules){Name="燃烧翼尾"});
+            P6WingCue.FlashLanes(this, _p.Wing);
+            if(Guidance==1)P6WingCue.Announce(this, P6WingCue.Attack(_p.Wing) + "　" + P6WingCue.Formation(_p.Wing, _p.StartZ));
         }
         private void ResolveFlames()
         {

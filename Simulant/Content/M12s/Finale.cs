@@ -136,17 +136,18 @@ namespace Simulant.Content.M12s
             if(enter){ v.Map(0x21,64,512); v.Map(0x20,4,8); }
             else { v.Map(0x21,1,256); v.Map(0x20,1,2); }
         }
-        private static void DreamFan(M12View v,Vector2 origin,bool vertical,double seconds)
-        {
-            float heading=vertical?0:(float)Math.PI/2;
-            v.Cone(origin,heading,90,60,seconds);
-            v.Cone(origin,heading-(float)Math.PI,90,60,seconds);
-        }
         private static void DreamFanHit(M12View v,Vector2 origin,bool vertical,int actor)
         {
             float heading=vertical?0:(float)Math.PI/2;
             v.Hit(actor,0xB516,origin,heading);
             v.Hit(actor+1,0xB516,origin,heading-(float)Math.PI);
+            v.Cone(origin,heading,90,60,ImpactSeconds);
+            v.Cone(origin,heading-(float)Math.PI,90,60,ImpactSeconds);
+        }
+        private static void DreamKickHit(M12View v,Vector2 origin,int actor)
+        {
+            v.Hit(actor,0xBE95,origin);
+            v.Ring(origin,10,ImpactSeconds);
         }
         private static void DreamTriple(M12View v)
         {
@@ -183,7 +184,7 @@ namespace Simulant.Content.M12s
                         v.Place(i,p,Face(p,Center));
                         v.Ring(p,1.6f,1.8,true);
                     }
-                    if(card==d.CardFirst)v.Say(d.Replay);
+                    if(card==d.CardFirst)v.Hint(d.Replay,d.CardFirst ? "正点先" : "斜点先");
                 });
             }
             int shadow=d.Shadow[Self], line=d.Line[Self];
@@ -191,7 +192,7 @@ namespace Simulant.Content.M12s
             string remember="影子 "+Dream.Marks[shadow]+"，稍后接同色"+what;
             At(281.8,"影子初始连线",v=>{
                 for(int i=0;i<8;i++)v.Tether(d.Shadow[i],i,0x175);
-                v.Say(remember);
+                v.Hint(remember,"影子 "+Dream.Marks[shadow]);
             });
             Step(281.9,290.9,"认影子",DreamTargets(i=>Dream.Clock(d.Shadow[i],8)),0,hold:291.75);
             Projection(287.7,true);
@@ -250,18 +251,14 @@ namespace Simulant.Content.M12s
         private void DreamFirstSplit(Dream d)
         {
             Step(334,340.5,"躲上下刀和蛇踢",DreamTargets(d.FirstSafe),0,d.Knife+"。MT 组左，ST 组右");
-            At(337.4,"三分身重新出现",v=>{
-                DreamTriple(v);
-                DreamFan(v,Dream.A,d.VerticalA,3.3);
-                DreamFan(v,Dream.C,!d.VerticalA,3.3);
-                v.Ring(Dream.Kick,10,3.1);
-            });
+            At(337.4,"三分身重新出现",DreamTriple);
             At(339.45,"准备分岛",v=>v.Map(0x21,16,32));
             BossCast(339.6,5,0xB4F2,"林德布鲁姆陨石");
             At(340.6,"力量喷涌和蛇踢",v=>{
+                var pos=v.Pos[Self];
                 DreamFanHit(v,Dream.A,d.VerticalA,8); DreamFanHit(v,Dream.C,!d.VerticalA,10);
-                v.Hit(2,0xBE95,Dream.Kick);
-                if(d.FirstHit(v.Pos[Self]))v.Fail("吃到力量喷涌或蛇踢，"+d.Knife);
+                DreamKickHit(v,Dream.Kick,2);
+                if(d.FirstHit(pos))v.Fail("吃到力量喷涌或蛇踢，"+d.Knife);
             });
             int side=Dream.Side(Self);
             Step(340.7,347.1,"分岛",DreamTargets(i=>Dream.Island(Dream.Side(i))),0,
@@ -289,7 +286,7 @@ namespace Simulant.Content.M12s
                     if(i!=Self && Vector2.Distance(pos[i],pos[Self])<=6)hit=true;
                 }
                 if(hit)v.Fail("境中奇奥站位重叠或没在自己塔位");
-                v.Say("记住换位，暂不踩塔。"+d.TowerHint(Self));
+                v.Hint("记住换位，暂不踩塔。"+d.TowerHint(Self));
             });
             Projection(360.9,false);
             At(366.1,"收起双岛",v=>{v.ClearTowers();DreamSplit(v,false);});
@@ -303,7 +300,7 @@ namespace Simulant.Content.M12s
                     int m=d.Line[i]; var p=Dream.Clock(m,10);
                     v.Place(m,p,Face(p,Center)); v.Tether(m,i,0x175);
                 }
-                v.Say("你接 "+Dream.Marks[d.Line[Self]]+" 线。"+d.Pattern);
+                v.Hint("你接 "+Dream.Marks[d.Line[Self]]+" 线。"+d.Pattern,"你接 "+Dream.Marks[d.Line[Self]]+" 线。");
             });
             double start=366.3;
             for(int k=0;k<4;k++)
@@ -365,7 +362,7 @@ namespace Simulant.Content.M12s
                 {
                     v.Place(-1,Center,(float)Math.PI);
                     v.Map(1,16,8);
-                    v.Say("承接前半记忆："+d.Replay+"。"+(d.VerticalA?"A":"C")+" 上下刀");
+                    v.Hint("承接前半记忆："+d.Replay+"。"+(d.VerticalA?"A":"C")+" 上下刀");
                 }
             });
             Step(LateStart?391:389,395.5,"回本组平台",DreamTargets(i=>Dream.Island(Dream.Side(i))),0,
@@ -407,8 +404,8 @@ namespace Simulant.Content.M12s
                             v.Line(t,Face(t,pos[i]),50,10,.7);break;
                     }
                 }
-                v.Say(kind==Dream.Fire?"热病五秒，停步":kind==Dream.Earth?"离开土塔石笋":
-                    kind==Dream.Dark?"暗塔近线，死宣由练习自动解除":"风塔远线，落在对岛");
+                v.Hint(kind==Dream.Fire?"热病五秒，停步":kind==Dream.Earth?"离开土塔石笋":
+                    kind==Dream.Dark?"暗塔近线，死宣由练习自动解除":"风塔远线，落在对岛",kind==Dream.Dark?"死宣由练习自动解除":null);
             });
             At(400.5,"死宣激光与风塔击退",v=>{
                 var pos=v.Pos;
@@ -485,7 +482,7 @@ namespace Simulant.Content.M12s
                 int m=d.AbsorbA?0:1;
                 v.Hit(m,0xB51D,d.AbsorbA?Dream.A:Dream.C);
                 v.Hide(m);
-                v.Say((d.AbsorbA?"A":"C")+" 被吸走，后两次"+(d.Sides?"两侧安全":"目标圈安全"));
+                v.Hint((d.AbsorbA?"A":"C")+" 被吸走，后两次"+(d.Sides?"两侧安全":"目标圈安全"),(d.AbsorbA?"A":"C")+" 被吸走");
             });
             int safe=d.SafeSign;
             var safePoint=Dream.Island(safe);
@@ -510,14 +507,12 @@ namespace Simulant.Content.M12s
             At(448.1,"岛上分身重复攻击",v=>{
                 DreamSplit(v,true);
                 v.Place(0,safePoint,Face(safePoint,Center)); v.Place(1,danger);
-                v.Ring(danger,10,3.2);
-                DreamFan(v,safePoint,!d.Sides,3.5);
             });
             Projection(450.4,false);
-            At(451.3,"岛上蛇踢",v=>v.Hit(1,0xBE95,danger));
+            At(451.3,"岛上蛇踢",v=>DreamKickHit(v,danger,1));
             At(451.6,"岛上力量喷涌",v=>{
-                DreamFanHit(v,safePoint,!d.Sides,8);
                 var p=v.Pos[Self];
+                DreamFanHit(v,safePoint,!d.Sides,8);
                 if(!Dream.OnIsland(p,safe) || Dream.InsideFan(p,safePoint,!d.Sides))
                     v.Fail("岛上分身，"+d.Portal);
             });
@@ -525,13 +520,14 @@ namespace Simulant.Content.M12s
             DreamReplay(455.7,462.3,!d.CardFirst,"第二次");
             var north=P(0,-8.5f);
             At(462.35,"被吸走的分身重现",v=>{
-                v.Place(0,north,0);DreamFan(v,north,d.Sides,4.75);
+                v.Place(0,north,0);
             });
             Step(462.4,467.1,"最后一刀",DreamTargets(d.LastDodge),0,
                 d.Sides?"A 点分身两侧安全":"A 点分身，目标圈安全");
             At(467.1,"最后一次力量喷涌",v=>{
+                var pos=v.Pos[Self];
                 DreamFanHit(v,north,d.Sides,8);
-                if(Dream.InsideFan(v.Pos[Self],north,d.Sides))v.Fail("A 点力量喷涌");
+                if(Dream.InsideFan(pos,north,d.Sides))v.Fail("A 点力量喷涌");
             });
             At(467.5,"回本体",v=>{DreamHide(v); v.Place(-1,Center,(float)Math.PI);});
             BossCast(467.9,5,0xB509,"境中奇梦结束",(float)Math.PI);
@@ -543,12 +539,11 @@ namespace Simulant.Content.M12s
             int mine=card?(Dream.Side(Self)<0?0:2):(Dream.Side(Self)<0?7:5);
             Step(start,hit,label,DreamTargets(i=>Dream.Rewind(i,card)),0,
                 label+"，"+(card?"MT 组 A，ST 组 B":"MT 组 4，ST 组 3")+"。稍往外靠");
-            At(start,label+"预兆",v=>{
+            At(start,label+"影子重现",v=>{
                 for(int i=card?0:1;i<8;i+=2)
                 {
                     var p=Dream.Clock(i,14);
                     v.Place(i,p,Face(p,Center));
-                    v.Ring(p,Dream.StoresStack(i)?5:20,hit-start,Dream.StoresStack(i));
                 }
             });
             At(hit,label+"判定",v=>{
@@ -559,6 +554,7 @@ namespace Simulant.Content.M12s
                     var p=Dream.Clock(i,14);
                     bool stack=Dream.StoresStack(i);
                     v.Hit(8+i,stack?0xBE5Du:0xBBE3u,p);
+                    v.Ring(p,stack?5:20,ImpactSeconds,stack);
                     if(!stack && Vector2.Distance(pos,p)<=20)bad=true;
                     v.Hide(i);
                 }

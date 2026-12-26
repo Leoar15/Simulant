@@ -19,7 +19,7 @@ namespace Simulant.Content.U6a.Presets
             tl.At(30.5, () =>
             {
                 MoveTeam(i => P6VowPlan.North + new Vector2(i==4 || i==5 ? (i==4 ? -.4f : .4f) : (i%2==0 ? -9 : 9), 0), 35.8);
-                GameChat.SendEcho("［四传预备］去 A 侧北墙模拟双龙落地。D1、D2 留在原地，其他人散开。");
+                GuideEcho("［四传预备］去 A 侧北墙模拟双龙落地。D1、D2 留在原地，其他人散开。");
             }, "四传前到北墙");
             AddPass(tl, 4, times, 36);
             FinishAt(tl, 40.5);
@@ -29,7 +29,7 @@ namespace Simulant.Content.U6a.Presets
         {
             tl.At(spread, () =>
             {
-                GameChat.SendEcho("［灭杀的誓言］双坦双奶回中，四名 DPS 远离场中并分散。");
+                GuideEcho("［灭杀的誓言］双坦双奶回中，四名 DPS 远离场中并分散。");
                 MoveTeam(P6VowPlan.Spread, times[0]);
             }, "首毒前四人分散");
             tl.At(times[0], () =>
@@ -75,7 +75,7 @@ namespace Simulant.Content.U6a.Presets
             tl.At(prepare, () =>
             {
                 string area = pass == 4 ? "留在北墙，其余人向南" : "场中交接，其余人远离";
-                GameChat.SendEcho($"［第 {pass} 传］{Roles[source]} → {Roles[target]}，{area}。");
+                GuideEcho($"［第 {pass} 传］{Roles[source]} → {Roles[target]}，{area}。",$"［第 {pass} 传］{Roles[source]} → {Roles[target]}。");
                 MoveTeam(i => _vow.Meet(pass,i), times[pass]);
             }, $"第{pass}传站位");
             tl.At(times[pass], () =>
@@ -112,8 +112,8 @@ namespace Simulant.Content.U6a.Presets
                 _dark.Entity.SetNetworkVitals(darkHigh ? lower+500000 : lower);
                 _white.Entity.SetNetworkVitals(darkHigh ? lower : lower+500000);
                 MoveTeam(P6VowPlan.Stack,hit);
-                GameChat.SendEcho("［" + name + "］MT 组跟 H1 北，ST 组跟 H2 南，四人分摊。" +
-                    (Balance == 0 ? "队友自动修血。" : "选中血量较高的" + (darkHigh ? "邪龙" : "圣龙") + "协助修血。"));
+                GuideEcho("［" + name + "］MT 组跟 H1 北，ST 组跟 H2 南，四人分摊。" +
+                    (Balance == 0 ? "队友自动修血。" : "选中血量较高的" + (darkHigh ? "邪龙" : "圣龙") + "协助修血。"), "［" + name + "］");
             }, name+"读条");
             // 只读模拟场景中的目标，以切换目标练习代替真实输出。
             tl.Repeat(start+.3, .2, 39, n =>
@@ -156,7 +156,7 @@ namespace Simulant.Content.U6a.Presets
                     dragon.ActorSetPos(new Vector3(180,180,0), 0);
                 }
                 MoveTeam(i=>Center+new Vector2((i%4-1.5f)*.6f,i<4 ? -.6f : .6f), start+5);
-                GameChat.SendEcho("［转场］双龙击破，回中集合。依次准备苦闷咆哮、冲击波、异史终结。");
+                GuideEcho("［转场］双龙击破，回中集合。依次准备苦闷咆哮、冲击波、异史终结。","［转场］双龙击破。");
             }, "双龙击破");
             if(continueToP7)
             {

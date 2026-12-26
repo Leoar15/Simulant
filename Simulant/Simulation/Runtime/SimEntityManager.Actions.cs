@@ -90,7 +90,7 @@ namespace Simulant.Simulation.Runtime
                     !Party.Contains(source))
                     return false;
 
-                if (provoke && Party.Count > 1 && _partyService?.IsOwnedBy(this) != true)
+                if (provoke && Party.Count > 1 && !PartyReady)
                     return false;
 
                 // 网络战斗角色使用 Type 0 的完整 GameObjectId，按请求当时的目标结算。
@@ -338,6 +338,7 @@ namespace Simulant.Simulation.Runtime
 
         private void SetSprintEffect(SimActor actor, bool enabled)
         {
+            if (actor.IsBlindAi) return;
             lock (_gate)
             {
                 if (enabled)

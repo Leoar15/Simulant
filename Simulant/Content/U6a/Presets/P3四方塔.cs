@@ -179,6 +179,11 @@ namespace Simulant.Content.U6a.Presets
                 Party[slot].MoveForMechanic(SimPosition.Ellipse(point, 0.12f), Origin + arrive, Origin + hold, urgent: true);
         }
 
+        protected void Guide(string message)
+        {
+            if (!EntityManager.BlindPractice) Speak(message);
+        }
+
         protected void Speak(string message)
         {
             _host.LogSim(message);
@@ -226,7 +231,7 @@ namespace Simulant.Content.U6a.Presets
                 patterns[Random.Next(patterns.Length)].OrderBy(_ => Random.Next()).ToArray();
             var destination = P3分工.AssignTowers(need);
             if (UseMoogleGuide)
-                Speak("［莫古力］西北 MT/D3，东北 ST/D4，西南 H1/D1，东南 H2/D2。奶远站数字标，坦近贴塔内缘。单人塔面向场中看左、右、对角补位。");
+                Guide("［莫古力］西北 MT/D3，东北 ST/D4，西南 H1/D1，东南 H2/D2。奶远站数字标，坦近贴塔内缘。单人塔面向场中看左、右、对角补位。");
             for (var i = 0; i < 4; i++)
             {
                 Party[Anchor[i]].Pos = Stand(i,true);

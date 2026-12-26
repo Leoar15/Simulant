@@ -229,6 +229,7 @@ namespace Simulant.Simulation.Runtime
                     if (!actor.IsActive || actor.IsRemoteParticipant)
                         continue;
 
+                    actor.RefreshBlindModel();
                     if (actor.MovementLocked)
                     {
                         if (state.Move != null)
@@ -277,7 +278,8 @@ namespace Simulant.Simulation.Runtime
                             state.NextFacing = now + 0.5;
                         }
 
-                        UpdateAction(state, now);
+                        if (!actor.IsBlindAi)
+                            UpdateAction(state, now);
                     }
                     else
                         CancelOwnCast(state);
@@ -454,7 +456,7 @@ namespace Simulant.Simulation.Runtime
 
             if (_bossStates.Values.Any(state => state.Mode != EnmityFollowMode.Disabled || state.AiFollowing) ||
                 _states.Values.Any(state => _target != null || state.Move != null || state.ManualMovement || state.InCombat ||
-                    state.SelectedTarget != 0xE0000000))
+                    state.SelectedTarget != 0xE0000000 || state.Actor.IsBlindAi))
                 _tick = _scheduler.ScheduleAfter(immediate ? 0 : TickSeconds, _update, "更新模拟战斗与走位",
                     finishOnMechanicFailure: false, scope: _scheduler.RootScope);
         }

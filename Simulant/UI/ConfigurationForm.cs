@@ -55,8 +55,10 @@ namespace Simulant.UI
             var delay = _partyOptions.Single(o => o.PropertyName == nameof(SimActorBehaviorOptions.DelayArrival));
             void UpdateDelayOption()
             {
-                // 切换模式时保留教学模式原来的勾选状态。
-                delay.Label.Enabled = delay.Control.Enabled = mode.GetValue<AiMovementMode>() == AiMovementMode.Teaching;
+                // 禁用时保留原来的勾选状态。
+                var selected = mode.GetValue<AiMovementMode>();
+                delay.Label.Enabled = delay.Control.Enabled =
+                    selected == AiMovementMode.Teaching || selected == AiMovementMode.Blind;
             }
             ((ComboBox)mode.Control).SelectedIndexChanged += (_, __) => UpdateDelayOption();
             UpdateDelayOption();
@@ -170,11 +172,13 @@ namespace Simulant.UI
                 {
                     [AiMovementMode.Teaching] = "教学模式",
                     [AiMovementMode.Realistic] = "实战模式",
-                    [AiMovementMode.Independent] = "自主判断模式"
-                }, "只影响模拟队员。教学模式沿用原有走位。"),
+                    [AiMovementMode.Independent] = "自主判断模式",
+                    [AiMovementMode.Blind] = "盲练模式"
+                }, "教学和盲练模式沿用原有走位。盲练时，隐藏的 AI 仍参与机制判定。"),
             new LabelOption("实战模式下，队员延迟 0.4～0.8 秒错开起跑。自主判断模式下，队员等你先动。\r\n联机时以房主的移动为准。时间紧时，队员会提前出发。"),
+            new LabelOption("盲练隐藏 AI 模型和模拟小队栏。真人可见，保留自己的头标、连线和减益状态。"),
             new CheckBoxOption(nameof(value.DelayArrival), "延迟到达安全位置", value.DelayArrival,
-                "仅教学模式生效。紧急走位仍会立即出发。"),
+                "仅教学和盲练模式生效。紧急走位仍会立即出发。"),
             new CheckBoxOption(nameof(value.AttackTarget), "保持攻击 Boss", value.AttackTarget, "仅作为演出效果"),
             new DecimalOption(nameof(value.IdleRadius), "空闲走动半径范围（米）", value.IdleRadius, 3, 0, 1,
                 "没有机制站位约束时，原地小范围随机走动的半径，仅作为演出效果"),

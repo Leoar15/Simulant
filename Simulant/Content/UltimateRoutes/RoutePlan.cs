@@ -106,6 +106,7 @@ namespace Simulant.Content.UltimateRoutes
         internal float Push;
         internal bool? Moving;
         internal readonly Dictionary<int,string> Prompts = new Dictionary<int,string>();
+        internal readonly Dictionary<int,string> BlindPrompts = new Dictionary<int,string>();
         internal readonly Dictionary<int,uint> Icons = new Dictionary<int,uint>();
         // Nonnegative indices are party slots. A negative value is -actorIndex-1.
         internal readonly List<(int From,int To,uint Id)> Links = new List<(int,int,uint)>();
@@ -117,9 +118,13 @@ namespace Simulant.Content.UltimateRoutes
         internal bool Scored => Spots!=null && Tolerance>0 || _rules.Count>0 ||
             Trails.Count>0 || Facing.Count>0 || Moving.HasValue;
 
-        internal Beat Tell(int slot,string text)
+        // 一部分点名仅有文字表现。盲练保留点名，省略解法和落点。
+        internal Beat Tell(int slot,string text) => Guide(slot,text,text);
+        internal Beat Guide(int slot,string text,string cue=null)
         {
             Prompts[slot]=Prompts.TryGetValue(slot,out string prev) ? prev + "，" + text : text;
+            if(!string.IsNullOrEmpty(cue))
+                BlindPrompts[slot]=BlindPrompts.TryGetValue(slot,out var prior) ? prior+"，"+cue : cue;
             return this;
         }
         internal Beat Mark(int slot,uint icon) { Icons[slot]=icon; return this; }

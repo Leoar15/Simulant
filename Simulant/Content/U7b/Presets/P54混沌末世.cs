@@ -139,7 +139,7 @@ namespace Simulant.Content.U7b.Presets
                 timeline.At(0, () =>
                 {
                     _fight.CastBoss(ActionId.混沌末世_读条, 3.7f);
-                    if (_enableAuxiliaryLines)
+                    if (_enableAuxiliaryLines && !_fight.EntityManager.BlindPractice)
                         _fight.CreateAuxiliaryLines();
                 }, "混沌末世读条与地火辅助线");
                 timeline.At(3.97, () => _fight.BossEffect(ActionId.混沌末世_读条), "混沌末世本体结算");

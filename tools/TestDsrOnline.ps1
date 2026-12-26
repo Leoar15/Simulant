@@ -127,6 +127,8 @@ function Read-DsrEvent($peer,$prefix){
     return $values[0]
 }
 $modeType=$a.GetType('Simulant.Simulation.Runtime.AiMovementMode',$true)
+if([Enum]::GetName($modeType,3) -cne 'Blind'){throw 'Missing blind mode or incorrect wire value'}
+$modeCount=[Enum]::GetValues($modeType).Length
 $syncMode=$round.GetMethod('SyncMovementMode',$ins)
 $active=[Delegate]::CreateDelegate([Func[bool]],[Environment].GetProperty('Is64BitProcess').GetGetMethod())
 function Assert-RoomMovementMode($peersInRound,[int]$ownerSlot,[int]$selected){
@@ -134,7 +136,7 @@ function Assert-RoomMovementMode($peersInRound,[int]$ownerSlot,[int]$selected){
     $tasks=@()
     foreach($controller in $peersInRound){
         if($round.GetProperty('Owner',$ins).GetValue($controller)){continue}
-        $guestMode=[Enum]::ToObject($modeType,[int](($selected+1)%3))
+        $guestMode=[Enum]::ToObject($modeType,[int](($selected+1)%$modeCount))
         $tasks+=$syncMode.Invoke($controller,[object[]]@($guestMode,$active))
     }
     $chosen=[Enum]::ToObject($modeType,$selected)
@@ -242,7 +244,7 @@ foreach ($n in 2,8) {
             foreach($i in 1..($n-1)){ $null=Read-DsrEvent $peers[$i] $msg }
             $plan=$sheet.GetMethod('LoadPhase',$static).Invoke($null,[object[]]@($file,$jobs,7,$phase))
             $ctrl=@(foreach($slot in 1..$n){$round.GetConstructors($ins)[0].Invoke([object[]]@($peers[$slot-1],$rn,$slot,$mask))})
-            Assert-RoomMovementMode $ctrl 1 ($rn%3)
+            Assert-RoomMovementMode $ctrl 1 ($rn%$modeCount)
             # Add synthetic DY values, including both P4 pages. P7 deliberately spans multiple packets.
             $floors=$sheet.GetField('Floors',$ins).GetValue($plan)
             $damage=$sheet.GetField('Damage',$ins).GetValue($plan)
@@ -345,7 +347,8 @@ foreach ($n in 2,8) {
             $msg=Read-DsrEvent $peers[0] "PREPARE $rn "
             foreach($i in 1..($n-1)){$null=Read-DsrEvent $peers[$i] $msg}
             $ctrl=@(foreach($slot in 1..$n){$round.GetConstructors($ins)[0].Invoke([object[]]@($peers[$slot-1],$rn,$slot,$mask))})
-            Assert-RoomMovementMode $ctrl 1 ($rn%3)
+            # Run the entire course blind, then switch back to teaching in the same room.
+            Assert-RoomMovementMode $ctrl 1 $(if($reset){0}else{3})
             $course=$courseType.GetMethod('Load',$static).Invoke($null,[object[]]@($file,$jobs,1,7,$start,$reset,1))
             $supportPlan.GetMethod('PublishCourse',$static).Invoke($null,[object[]]@($ctrl[0],$course))
             $sims=@()
@@ -448,7 +451,7 @@ if(!$Cloud -and !$TunnelPort){
         $room.GetMethod('Begin',$ins).Invoke($peers[0],$null)
         foreach($peer in $peers){$null=Read-DsrEvent $peer 'PREPARE 1 '}
         $ctrl=@(foreach($i in 0,1){$round.GetConstructors($ins)[0].Invoke([object[]]@($peers[$i],1,@(7,3)[$i],$mask))})
-        Assert-RoomMovementMode $ctrl 7 2
+        Assert-RoomMovementMode $ctrl 7 3
         $data=[byte[]]::new(12000)
         $supportPlan.GetMethod('PublishBytes',$static).Invoke($null,[object[]]@($ctrl[0],$data))
         $parts=0

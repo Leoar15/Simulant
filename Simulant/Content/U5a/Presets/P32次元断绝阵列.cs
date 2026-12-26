@@ -52,6 +52,7 @@ namespace Simulant.Content.U5a.Presets
         [SimOption] public int JusticeSide { get; set; }
         [SimOption] public int PuddleSide { get; set; }
         [SimOption] public int Guidance { get; set; }
+        private bool ShowGuidance => Guidance != 0 && !EntityManager.BlindPractice;
 
         // t=0 is the end of Wormhole Formation at 629.3 in the public cactbot timeline.
         internal const double NumberTime=12.15, ChakramLock=13.5, ChakramTime=20.2, JumpTime=21.6, RayTime=24.0, CrossTime=28.6;
@@ -148,7 +149,7 @@ namespace Simulant.Content.U5a.Presets
             t.At(0,()=>{
                 Place(_alex,TeaLimitCutPlan.Center,0);
                 _alex.ExecuteActionEffect(18542u,_alex);
-                if(Guidance==1) Speak("先在场心集合。待战轮锁向后奇数向西、偶数向东。");
+                if(ShowGuidance) Speak("先在场心集合。待战轮锁向后奇数向西、偶数向东。");
             },"次元断绝阵列");
             t.At(3.5,()=>{
                 Place(_alex,_plan.AlexanderStart,(float)Math.PI);
@@ -209,7 +210,7 @@ namespace Simulant.Content.U5a.Presets
         {
             for(int slot=0;slot<8;slot++)
                 Party[slot].ActorControl(ActorControlCategory.TargetIcon,(uint)(78+_numbers[slot]),Party[slot].Id);
-            if(Guidance==0)return;
+            if(!ShowGuidance)return;
             int n=_numbers[MySlot];
             int wave=Array.FindIndex(FirstSoaker,x=>x==n || x+1==n);
             string extra=n==_plan.JumpNumber?"。你引超级跳跃":n==_plan.RayNumber?"。你引末世宣言":"";
@@ -374,7 +375,7 @@ namespace Simulant.Content.U5a.Presets
                 int slot=SlotOf(number);
                 if(slot==MySlot)
                 {
-                    if(Guidance==1)Speak(number+" 号准备"+(number%2==1?"引剑，可使用防击退。":"接冲锋，看向巡航驱逐者或用防击退。"));
+                    if(ShowGuidance)Speak(number+" 号准备"+(number%2==1?"引剑，可使用防击退。":"接冲锋，看向巡航驱逐者或用防击退。"));
                 }
                 else
                     Party[slot].SetStatus((ushort)(slot==2||slot==3||slot==7?160:1209),5.5f,source:Party[slot]);

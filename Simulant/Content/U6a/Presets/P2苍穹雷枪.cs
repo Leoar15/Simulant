@@ -92,9 +92,9 @@ namespace Simulant.Content.U6a.Presets
             tl.At(0,()=>_boss.Cast(25555,target:_boss,castTime:4),"苍穹之阵·雷枪");
             tl.At(4,()=>{
                 int s=PlayerSlot-1;
-                GameChat.SendEcho(UseMoogleGuide ? "［莫古力·雷枪］MT 组找 4、D、3、C，ST 组找 A、1、B、2。奶内坦外，背靠电网面向场中，近左远右。雷散后穿地震，向中间引扇。" :
+                GuideEcho(UseMoogleGuide ? "［莫古力·雷枪］MT 组找 4、D、3、C，ST 组找 A、1、B、2。奶内坦外，背靠电网面向场中，近左远右。雷散后穿地震，向中间引扇。" :
                     "［雷枪］看三骑找相对两侧，奶内坦外；雷散后看斧骑震源，向场心诱导八扇。");
-                if(Guidance==1){
+                if(Guidance==1 && !EntityManager.BlindPractice){
                     var other=new[]{"南","西南","东","东南"};
                     string where=_p.Group(s)>0?P2StrengthPlan.Rose[_p.Axis]:other[_p.Axis];
                     string facing = UseMoogleGuide ? "面向场中看" : "朝外看";

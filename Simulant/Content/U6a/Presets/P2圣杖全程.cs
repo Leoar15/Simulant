@@ -80,7 +80,7 @@ namespace Simulant.Content.U6a.Presets
             if (UseMoogleGuide)
                 tl.At(.05,()=>{
                     MoveFront(slot=>P2SanctityPlan.At(slot%2==0?270:90,13.2f),7.5);
-                    GameChat.SendEcho("［莫古力·圣杖］MT 组先到 D，ST 组先到 B。一刀远离黑骑，二刀靠近，同组双点由无点组 D1 或 D2 补位。");
+                    GuideEcho("［莫古力·圣杖］MT 组先到 D，ST 组先到 B。一刀远离黑骑，二刀靠近，同组双点由无点组 D1 或 D2 补位。");
                 },"双剑两组预站位");
             tl.At(4,()=>_boss.ExecuteActionEffect(25569,_boss),"苍穹之阵·圣杖");
             tl.At(7.9,()=>{
@@ -117,7 +117,7 @@ namespace Simulant.Content.U6a.Presets
             tl.At(P2SanctityPlan.Flare(2,2)+.08,()=>{
                 _dark.ActorSetPos(V(Off),0);_boss.ActorSetPos(V(Off),0);foreach(var a in _riders)a.ActorSetPos(V(Off),0);
                 MoveFront(MeteorBase,P2SanctityPlan.Handoff+2);
-                GameChat.SendEcho(UseMoogleGuide ? "［莫古力·冰火］A 组 MT、D1，B 组 H2、D4，C 组 ST、D2，D 组 H1、D3。看红标整组换位。" :
+                GuideEcho(UseMoogleGuide ? "［莫古力·冰火］A 组 MT、D1，B 组 H2、D4，C 组 ST、D2，D 组 H1、D3。看红标整组换位。" :
                     "［圣杖］光球结束，跑往冰火分组的正点，留意后续红标调整。");
             },"向冰火正点移动");
             tl.Repeat(1,.15,161,_=>{
@@ -135,7 +135,7 @@ namespace Simulant.Content.U6a.Presets
         {
             for(int i=0;i<2;i++){int s=_front.Mark[i];Party[s].ActorControl(ActorControlCategory.TargetIcon,(uint)(0x32+i),Party[s].Id);}
             GameChat.SendEcho("［双剑］一剑 "+Roles[_front.Mark[0]]+"，二剑 "+Roles[_front.Mark[1]]+"。");
-            if(Guidance==1)GameChat.SendEcho("［本人］"+(_front.Away[PlayerSlot-1]?"一剑组，去暗骑对面":"二剑组，去暗骑同侧")+"，从斜点往"+(_front.Turn>0?"顺时针":"逆时针")+"偏一点；先背对双眼。");
+            if(Guidance==1)GuideEcho("［本人］"+(_front.Away[PlayerSlot-1]?"一剑组，去暗骑对面":"二剑组，去暗骑同侧")+"，从斜点往"+(_front.Turn>0?"顺时针":"逆时针")+"偏一点；先背对双眼。");
             // 首次背对双眼会中断网络移动。允许等人先跑时，必须在这次转身前到位。
             bool teaching=EntityManager.PlayerBehavior.MovementMode==AiMovementMode.Teaching;
             MoveFront(s=>_front.Place(s,false),P2SanctityPlan.Gaze + (teaching ? .55 : -.7));

@@ -56,7 +56,7 @@ namespace Simulant.Content.U6a.Presets
 
         private void GigaflareMarks(Vector2[] impacts, int first, int end)
         {
-            if (!CanMarkGigaflares || !Session.IsCurrentAttempt(Scheduler) || Session.Result.HasValue) return;
+            if (EntityManager.BlindPractice || !CanMarkGigaflares || !Session.IsCurrentAttempt(Scheduler) || Session.Result.HasValue) return;
             try { _gigaflareNumbers.Show(impacts,first,end); }
             catch (Exception e) { _host.LogWarning("十亿核爆数字标显示失败，保留预兆和顺序提示。" + e.Message); }
         }
@@ -71,7 +71,7 @@ namespace Simulant.Content.U6a.Presets
         private void GigaflareNotice(string text)
         {
             var scheduler = Scheduler;
-            if (!Session.IsCurrentAttempt(scheduler) || Session.Result.HasValue) return;
+            if (EntityManager.BlindPractice || !Session.IsCurrentAttempt(scheduler) || Session.Result.HasValue) return;
             try
             {
                 GameInterop.Connection.RunInFrame(() =>

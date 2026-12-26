@@ -436,7 +436,7 @@ namespace Simulant.Content.U7a.Presets
             _mistakes++;
 
             foreach (var slot in error.Offenders)
-                if (_marked.Add(slot))
+                if (_marked.Add(slot) && !EntityManager.HidePartyCue(Party[slot].Id))
                     VfxManager.ShowLockOn(Party[slot].Address, "m0489trg_b0c");
 
             var message = FormattableString.Invariant($"[时间结晶] {Now:0.000} 秒：") + error.Format(Self, slot => P42时间结晶Plan.Roles[slot]);

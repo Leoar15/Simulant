@@ -213,7 +213,7 @@ namespace Simulant.Content.U5a.Presets
             _chaser.ActorControl(ActorControlCategory.SetAnimationState, 1, 1);
             for (int slot = 0; slot < 8; slot++)
                 Party[slot].ActorControl(ActorControlCategory.TargetIcon, (uint)(78 + _numbers[slot]), Party[slot].Id);
-            if (Guidance == 1)
+            if (Guidance == 1 && !EntityManager.BlindPractice)
             {
                 int n = MyMark;
                 string group = n == 1 || n == 2 || n == 5 || n == 6 ? "1256" : "3478";
@@ -229,7 +229,7 @@ namespace Simulant.Content.U5a.Presets
                 int slot = Array.IndexOf(_numbers, number);
                 if (slot == MySlot)
                 {
-                    if (Guidance == 1) Speak(number % 2 == 1
+                    if (Guidance == 1 && !EntityManager.BlindPractice) Speak(number % 2 == 1
                         ? number + " 号准备，在内侧朝" + CompassDirection(new Vector2((float)Math.Sin(_plan.BotHeading(number, pair)), (float)Math.Cos(_plan.BotHeading(number, pair)))) + "引剑，可用防击退。"
                         : number + " 号准备，冲锋前看向巡航驱逐者，或用防击退。");
                 }
@@ -412,7 +412,8 @@ namespace Simulant.Content.U5a.Presets
         {
             try
             {
-                VfxManager.ShowLockOn(Party[slot].Address, "m0489trg_b0c");
+                if (!EntityManager.HidePartyCue(Party[slot].Id))
+                    VfxManager.ShowLockOn(Party[slot].Address, "m0489trg_b0c");
             }
             catch (Exception error)
             {

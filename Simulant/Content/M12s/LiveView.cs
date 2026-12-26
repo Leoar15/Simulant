@@ -68,6 +68,11 @@ namespace Simulant.Content.M12s
                 try { action(); }
                 catch(Exception e) { _game._host.LogWarning("M12S "+what+"失败，继续练习。"+e.Message); }
             }
+            internal override void Hint(string instruction,string cue=null)
+            {
+                var message = _game.EntityManager.BlindPractice ? cue : instruction;
+                if (!string.IsNullOrEmpty(message)) Say(message);
+            }
             internal override void Say(string message)
             {
                 Optional("聊天提示",()=>GameChat.SendEcho("［M12S］"+message));
@@ -132,7 +137,7 @@ namespace Simulant.Content.M12s
             }
             internal override void Guide(Vector2 point,float radius,double seconds)
             {
-                if (_game.Guidance==2) Ring(point,radius,seconds,true);
+                if (_game.Guidance==2 && !_game.EntityManager.BlindPractice) Ring(point,radius,seconds,true);
             }
             internal override void Ring(Vector2 point,float radius,double seconds,bool safe=false)
                 => Ground(safe ? "s5p5_general_blue_01e1" : "general_1bf",point,0,radius,radius,seconds);

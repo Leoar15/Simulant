@@ -259,7 +259,7 @@ namespace Simulant.Content.U7b.Presets
             GameChat.SendEcho(message, playSound: true);
             foreach (var slot in error.Offenders)
             {
-                if (Party[slot].IsActive)
+                if (Party[slot].IsActive && !EntityManager.HidePartyCue(Party[slot].Id))
                     VfxManager.ShowLockOn(Party[slot].Address, "m0489trg_b0c");
             }
             if (result != null)

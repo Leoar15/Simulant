@@ -53,6 +53,8 @@ namespace Simulant.Content.U6a.Presets
         private Vector2[] Snapshot()=>Party.Select(a=>a.JudgementPosition).ToArray();
         private static float Heading(Vector2 a,Vector2 b)=>(float)Math.Atan2(b.X-a.X,b.Y-a.Y);
         private void Say(string text)=>GameChat.SendEcho("［门神］"+text);
+        private void Guide(string text) => GuideEcho("［门神］"+text);
+        private bool ShowHints => Hints==0 && !EntityManager.BlindPractice;
         private void Fail(string mech,string detail,IEnumerable<int> slots) => ReportPracticeMistake(slots,mech+"："+detail);
         public P1门神走位Logic(PluginHost host,SimPresetBase preset):base(host,preset){}
         protected override void BuildTimeline(SimTimeline t)=>t.At(0,()=>GeneratePartyMembers(PlayerSlot,ReadyKnights),"准备八人小队");
@@ -106,19 +108,19 @@ namespace Simulant.Content.U6a.Presets
         }
         private void Opener(SimTimeline t)
         {
-            t.At(1,()=>{Say("ST 接盾击去北，其余七人在场中偏南靠近。");for(int s=0;s<8;s++)MoveBot(s,s==1?Point(0,4):C+new Vector2((s%4-1.5f)*0.3f,3.6f+(s/4)*0.35f),4,27);});
+            t.At(1,()=>{Guide("ST 接盾击去北，其余七人在场中偏南靠近。");for(int s=0;s<8;s++)MoveBot(s,s==1?Point(0,4):C+new Vector2((s%4-1.5f)*0.3f,3.6f+(s/4)*0.35f),4,27);});
             t.At(2.2,()=>_sword.Cast(25300u,target:_sword,castTime:4));
             t.At(14.25,()=>{
                 _axe.Cast(25306u,target:_axe,castTime:5,executeOnFinish:false);
                 _holder=Random.Next(8);_sword.TetherTo(Party[_holder],84);
-                if(_holder!=1) {Say("盾击线在 "+Roles[_holder]+"，ST 穿过连线后去北。");MoveBot(1,Vector2.Lerp(_sword.Pos,Party[_holder].Pos,0.48f),1.4,3);}
-                else Say("盾击直接点 ST，ST 去北。");
+                if(_holder!=1) {Guide("盾击线在 "+Roles[_holder]+"，ST 穿过连线后去北。");MoveBot(1,Vector2.Lerp(_sword.Pos,Party[_holder].Pos,0.48f),1.4,3);}
+                else Guide("盾击直接点 ST，ST 去北。");
             });
             t.Repeat(14.35,0.10,48,_=>{
                 if(_holder==1)return;
                 if(!Intercepts(_sword.Pos,Party[_holder].JudgementPosition,Party[1].JudgementPosition))return;
                 _sword.CancelTether(0,84);_holder=1;_sword.TetherTo(Party[1],84);MoveBot(1,Point(0,4),1.35,10);
-                if(Me==1)Say("盾击已接，向北。");
+                if(Me==1)Guide("盾击已接，向北。");
             },"ST 穿过盾击连线");
             t.At(19.25,()=>{
                 var p=Snapshot();var outside=Enumerable.Range(0,8).Where(s=>!Near(C,p[s],6)).ToArray();
@@ -187,7 +189,7 @@ namespace Simulant.Content.U6a.Presets
             for(int i=0;i<8;i++){
                 int s=order[i];if(i<4) Party[s].ActorControl(ActorControlCategory.TargetIcon,234,Party[s].Id);
                 MoveBot(s,UseMoogleGuide ? MoogleSlashSpot(i,north) : SlashSpot(i,north),4.9,7.1);
-                if(s==Me&&Hints==0)
+                if(s==Me&&ShowHints)
                 {
                     if (UseMoogleGuide && i<4) Say("去 "+SlashMark(i,north)+" 标点放直线。");
                     else Say(i<4?(north?"北半场":"南半场")+"从西向东第 "+(i+1)+" 束直线。":(north?"南":"北")+"侧分摊。");
@@ -233,7 +235,7 @@ namespace Simulant.Content.U6a.Presets
             t.At(start,()=>{
                 _sword.SetTargetable(true);_sword.ActorSetPos(new Vector3(path[0],0),Heading(path[0],C));
                 for(int s=0;s<8;s++)MoveBot(s,Point(_card*2+4,5f),3.8,9);
-                Say(UseMoogleGuide ? "以剑骑为 12 点，开防击退，去首次冲锋同侧的下半场。白球炸开后 ST 远离队友接处刑。" :
+                Guide(UseMoogleGuide ? "以剑骑为 12 点，开防击退，去首次冲锋同侧的下半场。白球炸开后 ST 远离队友接处刑。" :
                     "首次信仰队友会开防击退。看剑骑首次冲锋，再向第一冲去向一侧的安全象限移动。MT 去得更远，单独接处刑。");
             });
             t.At(start+1.15,()=>_axe.Cast(25308u,target:_axe,castTime:4,executeOnFinish:false));
@@ -269,7 +271,7 @@ namespace Simulant.Content.U6a.Presets
             if (UseMoogleGuide)
                 t.At(start+12.20,()=>{
                     MoveBot(tank,MoogleDashSafe(_card,_turn,true),1.7,3);
-                    if (Me==tank && Hints==0) Say("头顶白球已炸，ST 沿对角线远离人群，单独接处刑。");
+                    if (Me==tank && ShowHints) Say("头顶白球已炸，ST 沿对角线远离人群，单独接处刑。");
                 },"莫古力白球后 ST 拉开");
             t.At(start+14.13,()=>{
                 var p=Snapshot();var hit=Enumerable.Range(0,8).Where(s=>Near(p[s],p[tank],5)).ToArray();
@@ -290,7 +292,7 @@ namespace Simulant.Content.U6a.Presets
                 for(int d=0;d<8;d++){
                     var a=Party[_slots[d]];a.ActorControl(ActorControlCategory.TargetIcon,Icons[d],a.Id);
                     MoveBot(_slots[d],Point(d,2.4f),3.7,6.4);
-                    if(_slots[d]==Me && Hints==0)Say("天火锁链站场心偏"+Dirs[d]+"，借击退向"+Dirs[d]+"断链。");
+                    if(_slots[d]==Me && ShowHints)Say("天火锁链站场心偏"+Dirs[d]+"，借击退向"+Dirs[d]+"断链。");
                 }
                 _mage.Cast(25310u,target:_mage,castTime:7,executeOnFinish:false);
             });

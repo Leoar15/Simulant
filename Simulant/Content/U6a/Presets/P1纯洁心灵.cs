@@ -137,7 +137,7 @@ namespace Simulant.Content.U6a.Presets
             At(P1HeartPlan.Heal-1,()=>{
                 _sword.SetTargetable(true); EntityManager.SetCombatTarget(_sword);
                 _watchKick=(InterruptTask==1||Me==6)&&CanInterrupt();
-                Say(_watchKick?"请选阿代尔斐尔，用插言或伤头打断至圣祥光。":"下一次至圣祥光由模拟队友打断。准备进入西侧牢狱。");
+                Say(_watchKick?"请选阿代尔斐尔，用插言或伤头打断至圣祥光。":EntityManager.BlindPractice?"下一次至圣祥光由模拟队友打断。":"下一次至圣祥光由模拟队友打断。准备进入西侧牢狱。");
             },"天火后准备打断");
             At(P1HeartPlan.Heal,()=>{
                 _sword.Cast(25296u,target:_axe,castTime:4,interruptible:true,executeOnFinish:false); _sawHeal=_sword.HasPendingAction;
@@ -183,7 +183,7 @@ namespace Simulant.Content.U6a.Presets
                     int s=P1HeartPlan.WingPair(w,UseMoogleGuide)[j];
                     var point=P1HeartPlan.WingBait(j,UseMoogleGuide);
                     MoveBot(s,point,2.15,9);
-                    if(s==Me && Hints==0)Say("第 "+(w+1)+" 组靠近沙里贝尔，站他南侧偏"+(point.X<P4RewindPlan.Caster.X?"西":"东")+"。");
+                    if(s==Me && ShowHints)Say("第 "+(w+1)+" 组靠近沙里贝尔，站他南侧偏"+(point.X<P4RewindPlan.Caster.X?"西":"东")+"。");
                 }},"第"+(w+1)+"组引导");
                 At(wing,()=>HeartWing(w),"双光翼"+(w+1));
                 At(mark-2.5,()=>HeartLock(w),"刻印锁位"+(w+1));
@@ -213,7 +213,7 @@ namespace Simulant.Content.U6a.Presets
                 Party[i].Pos=P4RewindPlan.Wait(i);MoveBot(i,P4RewindPlan.Wait(i),0.3,45);
                 Party[i].SetStatus((ushort)0xA66,36,source:_axe);
             }
-            Say(UseMoogleGuide ? "以沙里贝尔为 12 点。双奶、双远、双近、双坦依次引光翼。刻印分别放 3 点、9 点、后退一步和原地。" :
+            Guide(UseMoogleGuide ? "以沙里贝尔为 12 点。双奶、双远、双近、双坦依次引光翼。刻印分别放 3 点、9 点、后退一步和原地。" :
                 "西侧空间牢狱。奶、近战、远程、坦克依次两人靠近引光翼，刻印读条开始后离开落点。非当轮队员在牢狱中心偏北集合。");
         }
         private void HeartWing(int w)
@@ -237,7 +237,7 @@ namespace Simulant.Content.U6a.Presets
                 Party[s].SetStatus((ushort)2661,(float)(P1HeartPlan.Marks[w]-2.5-P1HeartPlan.Wings[w]),source:_mage);
                 Party[s].SetStatus((ushort)0x8E6,18,source:_mage);
                 MoveBot(s,P1HeartPlan.WingDrop(w,index<0?j:index,UseMoogleGuide),3.4,6);
-                if(s==Me && Hints==0)Say(UseMoogleGuide ? "刻印："+P1HeartPlan.MoogleDropHint(w)+"，锁定后回人群。" :
+                if(s==Me && ShowHints)Say(UseMoogleGuide ? "刻印："+P1HeartPlan.MoogleDropHint(w)+"，锁定后回人群。" :
                     "将刻印带到牢狱"+(index==0?"西":"东")+"侧，等落点锁定再回集合处。");
             }
         }
@@ -250,7 +250,7 @@ namespace Simulant.Content.U6a.Presets
                 h.Cast(25370u,target:h,omenPosition:new Vector3(at,0),castTime:2.5f,executeOnFinish:false);
                 Party[s].RemoveStatus((ushort)2661,_mage);
                 MoveBot(s,P4RewindPlan.Wait(s),2.0,40);
-                if(s==Me&&Hints==0) Say("刻印落点已定，离开圆圈。");
+                if(s==Me&&ShowHints) Say("刻印落点已定，离开圆圈。");
             }
         }
         private void HeartMarks(int w)

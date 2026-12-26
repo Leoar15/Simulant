@@ -54,6 +54,13 @@ namespace Simulant.Content.U6a.Presets
     {
         [SimOption] public bool UseMoogleGuide { get; set; }
 
+        // 仅切换提示文本，不改变分工、判定、队友走位或保存的攻略选项。
+        internal void GuideEcho(string instruction, string cue = null)
+        {
+            var text = EntityManager.BlindPractice ? cue : instruction;
+            if (!string.IsNullOrEmpty(text)) GameChat.SendEcho(text);
+        }
+
         protected DsrGuideLogic(PluginHost host, SimPresetBase preset) : base(host, preset) { }
 
         protected override void LoadOptions()

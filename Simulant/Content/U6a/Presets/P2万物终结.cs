@@ -50,7 +50,7 @@ namespace Simulant.Content.U6a.Presets
             timeline.At(tower+.25,()=>{
                 SetMeteorActorsVisible(false);
                 MoveAtEnd(slot=>P2SanctityPlan.At(0,13.2f)+new Vector2((slot-3.5f)*.14f,0),7.1,23);
-                GameChat.SendEcho("［莫古力·万物终结］末塔结束，去 A 点集合，随后观察骑神面向。");
+                GuideEcho("［莫古力·万物终结］末塔结束，去 A 点集合，随后观察骑神面向。");
             },"末塔后集合 A 点");
             timeline.At(tower+4.46,()=>{
                 _boss.ActorSetPos(V(P2SanctityPlan.At(0,19)),0);
@@ -71,7 +71,7 @@ namespace Simulant.Content.U6a.Presets
             timeline.At(tower+23.70,()=>{
                 _boss.ActorSetPos(V(P2BroadSwingPlan.Boss),0);
                 _boss.ExecuteActionEffect(0x63BFu,_boss);
-                GameChat.SendEcho("［奋力一挥］骑神每轮随机转向一人。先站背后，第一刀落下后走进刚砍过的区域。");
+                GuideEcho("［奋力一挥］骑神每轮随机转向一人。先站背后，第一刀落下后走进刚砍过的区域。");
             },"奋力一挥前移");
             AddBroadSwing(timeline,1,tower+27.33);
             AddBroadSwing(timeline,2,tower+35.73);
@@ -124,7 +124,7 @@ namespace Simulant.Content.U6a.Presets
                 _boss.FaceNetwork(facing);
                 _boss.Cast(cast,target:_boss,omenHeading:facing,castTime:3f,executeOnFinish:false);
                 MoveAtEnd(slot=>P2BroadSwingPlan.Spot(facing+(float)Math.PI,slot),3.3,4.3);
-                if(Guidance!=0) GameChat.SendEcho("［"+label+"］"+(rightFirst?"右、左、后。":"左、右、后。"));
+                if(Guidance!=0) GuideEcho("［"+label+"］"+(rightFirst?"右、左、后。":"左、右、后。"));
             },label+"锁定面向");
             timeline.At(start+3,()=>_boss.ExecuteActionEffect(cast,_boss,facing),label+"读条结束");
             for(int i=0;i<3;i++)

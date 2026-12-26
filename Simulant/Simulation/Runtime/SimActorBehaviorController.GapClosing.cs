@@ -32,10 +32,13 @@ namespace Simulant.Simulation.Runtime
             _movement.Stop(actor);
             SetSprintEffect(state, false);
             actor.SendActorMove(actor.Pos3D, heading, 0);
-            if (actor.Job == Job.NIN || actor.Job == Job.ROG)
-                actor.ExecuteActionEffectAt(action, new Vector3(destination, actor.Pos3D.Z), heading);
-            else
-                actor.ExecuteActionEffect(action, actor.Job == Job.RPR ? actor : _target, heading);
+            if (!actor.IsBlindAi)
+            {
+                if (actor.Job == Job.NIN || actor.Job == Job.ROG)
+                    actor.ExecuteActionEffectAt(action, new Vector3(destination, actor.Pos3D.Z), heading);
+                else
+                    actor.ExecuteActionEffect(action, actor.Job == Job.RPR ? actor : _target, heading);
+            }
 
             // 技能演出不负责更新逻辑位置；显式同步到目标圈外，并保留已选定的机制目的地。
             const float duration = 0.3f;

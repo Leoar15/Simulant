@@ -117,7 +117,7 @@ namespace Simulant.Content.U6a.Presets
         private void Move(int pose, bool afterArrows = false)
         {
             bool reset = _moogle && _owner is P3阶段末段逻辑 && pose == (int)P3DivePose.Dodge3;
-            if (reset) GameChat.SendEcho("［莫古力］第三轮龙炮已锁向，MT 回北，其他人收进场中两侧避直线普攻。");
+            if (reset) _owner.GuideEcho("［莫古力］第三轮龙炮已锁向，MT 回北，其他人收进场中两侧避直线普攻。");
             for (int i=0; i<8; i++)
             {
                 int slot = _slots[i];
@@ -146,7 +146,7 @@ namespace Simulant.Content.U6a.Presets
                     actor.SetStatus((ushort)(amount == 0 ? 2755 : amount > 0 ? 2756 : 2757), (float)(P3ThreeDivePlan.Jumps[w]-7.1+0.4), 0, _boss);
 
                 if (_moogle && _slots[i] == _self && !arrows)
-                    GameChat.SendEcho("［莫古力］你是" + (w+1) + "号。一号站目标圈两侧与南，二号站北侧左右，三号在圈内排一行。");
+                    _owner.GuideEcho("［莫古力］你是" + (w+1) + "号。一号站目标圈两侧与南，二号站北侧左右，三号在圈内排一行。");
                 if (arrows == _moogle && _slots[i] == _self)
                 {
                     string lane = _moogle ? P3分工.MoogleLane(i) :
@@ -154,7 +154,7 @@ namespace Simulant.Content.U6a.Presets
                     string duty = w == 0 ? (i == 1 ? "接第三轮南塔" : "接第二轮同侧塔") :
                                   w == 1 ? "接第三轮同侧塔" : "接第一轮同侧塔";
                     string guide = _moogle ? "一三号 B 上 D 下，二号 1 上 4 下。放箭头时朝西。" : "有箭头朝西。";
-                    GameChat.SendEcho("［三轮堕天］你是" + (w+1) + "号，" + lane + "放塔，" + duty + "。踩塔后向外引龙炮，读条后躲开。" + guide);
+                    _owner.GuideEcho("［三轮堕天］你是" + (w+1) + "号，" + lane + "放塔，" + duty + "。踩塔后向外引龙炮，读条后躲开。" + guide);
                 }
             }
         }
@@ -212,7 +212,7 @@ namespace Simulant.Content.U6a.Presets
                 int id = DiverStart[w]+i; var h = _divers[id];
                 _owner.ShowTower(h,_centers[id],1,2.5f,true);
                 if (_moogle && _slots[P3ThreeDivePlan.Soaker(w,i,_mask)] == _self)
-                    GameChat.SendEcho("［莫古力］第" + (w+1) + "轮接塔，去" + P3分工.TowerBearing(_centers[id] - Center) + "。踩塔后向外引龙炮。");
+                    _owner.GuideEcho("［莫古力］第" + (w+1) + "轮接塔，去" + P3分工.TowerBearing(_centers[id] - Center) + "。踩塔后向外引龙炮。");
             }
         }
 

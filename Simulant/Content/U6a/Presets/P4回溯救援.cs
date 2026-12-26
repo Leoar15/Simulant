@@ -81,7 +81,7 @@ namespace Simulant.Content.U6a.Presets
             EntityManager.ShowLimitBreakGauge(Party[PlayerSlot-1],3,30000);
             _prison=EntityManager.SpawnEObj(0,0x1EB681u,new Vector3(P4RewindPlan.Prison,0));
             _prisonKnight.ExecuteActionEffect(25313u,_prisonKnight,0,Party,8);
-            Speak(UseMoogleGuide ? "奥尔什方出现后由 MT 开 LB3。以沙里贝尔为 12 点，奶、远、近、坦依次引导光翼闪。" :
+            if (!EntityManager.BlindPractice) Speak(UseMoogleGuide ? "奥尔什方出现后由 MT 开 LB3。以沙里贝尔为 12 点，奶、远、近、坦依次引导光翼闪。" :
                 "等奥尔什方出现，再开坦克 LB3。光翼闪按奶、近战、远程、坦克引导；先点名的两人向两侧放刻印。");
             var t=new SimTimeline();
             t.At(P4RewindPlan.Start,()=>{_caster.Cast(25316u,target:_caster,castTime:35.46f,executeOnFinish:false);
@@ -97,7 +97,7 @@ namespace Simulant.Content.U6a.Presets
                 int w=k;double wing=P4RewindPlan.Wings[w],mark=P4RewindPlan.Marks[w];
                 t.At(wing-2.15,()=>{
                     var pair=P1HeartPlan.WingPair(w,UseMoogleGuide);
-                    if(UseMoogleGuide && pair.Contains(PlayerSlot-1))
+                    if(UseMoogleGuide && !EntityManager.BlindPractice && pair.Contains(PlayerSlot-1))
                         Speak("轮到你引导光翼闪。刻印落点为"+P1HeartPlan.MoogleDropHint(w)+"。");
                     for(int j=0;j<2;j++)Move(pair[j],P1HeartPlan.WingBait(j,UseMoogleGuide),1.8);
                 },"第"+(w+1)+"组近身");

@@ -89,14 +89,14 @@ namespace Simulant.Content.UltimateRoutes
             slip[0] = P(-4.5,-1);
             s.Place(.1, boss, C, 0);
             s.Hit(8.8,"螺旋气流",11091,slip,"MT 从正面绕侧，双奶东，ST 挡在奶前",cast:2.5)
-                .Cone(C,P(0,-10),11.7,90).Mark(healer,16).Tell(healer,"寒风点名，站 ST 身后");
+                .Cone(C,P(0,-10),11.7,90).Mark(healer,16).Guide(healer,"寒风点名，站 ST 身后","寒风点名");
             s.Place(9.2,boss,C,90);
             Nearest(s.Hit(11.4,"寒风之歌",11074,open,"ST 吃首段后带队向西避龙卷",target:healer),
                 1,C).Check((p,i) => i==1 || i==2 || i==3 || p[i].X < C.X+1);
             var west = P(-8,0);
             s.Place(14,boss,west,0);
             s.Place(15,spine,P(-13,0));
-            s.Hit(34,"刺羽连线",0,lead:18.8).Link(-spine-1,1,SpinyLink).Tell(1,"接刺羽，留到第二层");
+            s.Hit(34,"刺羽连线",0,lead:18.8).Link(-spine-1,1,SpinyLink).Guide(1,"接刺羽，留到第二层");
             for(int i=0;i<4;i++) s.Place(15.3+i*.15,plumes[i],R(45+90*i,10));
             var adds = Slots(i => i==0 ? P(-8,-4.8) : i==1 ? P(-13,0) : P(-8,4));
             s.Hit(17.5,"大龙卷风",11073,adds,"ST 先接西侧刺羽，其他人打白羽",cast:3)
@@ -130,7 +130,7 @@ namespace Simulant.Content.UltimateRoutes
                 int cleanse=4+i;
                 s.Hit(60.8+4.1*i,Role(cleanse)+" 消两层 · 充能"+(i==0?"二":"三"),11189,
                     Except(cleanse,inner,outer),"依次消层，ST 保留两层",tolerance:1.5,target:cleanse)
-                    .Tower(shield,6.5,1).Tell(cleanse,"单独进罩消层");
+                    .Tower(shield,6.5,1).Guide(cleanse,"单独进罩消层","消层点名");
             }
             s.Hit(69.2,"风罩结束",0,All(P(-4,2)),"集合骗雨");
             s.Hide(69.5,boss);
@@ -149,7 +149,7 @@ namespace Simulant.Content.UltimateRoutes
             for(int i=0;i<2;i++) s.Place(94,sisters[i],assist[i],Bearing(assist[i],C));
             var block=s.Hit(99.8,"双寒风之歌",11083,songs,"MT 北逆找，ST 东顺找，双坦拦截",tolerance:2,
                 target:marks[0],source:sisters[0]).Mark(marks[0],16).Mark(marks[1],16);
-            for(int i=0;i<2;i++) Nearest(block,i,assist[i]).Tell(i,"挡在分身与队伍之间");
+            for(int i=0;i<2;i++) Nearest(block,i,assist[i]).Guide(i,"挡在分身与队伍之间");
             s.Hit(99.8,"另一侧寒风",11083,target:marks[1],source:sisters[1],lead:0);
             s.Hit(100.1,"台风眼",11090,hint:"留在白圈内",lead:2).Donut(C,12);
             s.Hit(100.2,"邪轮旋风",11086,songs,cast:3).Circle(C,8.7);
@@ -237,7 +237,7 @@ namespace Simulant.Content.UltimateRoutes
             s.Hit(37,"四根火狱之楔",0,middle,"短边为北，D3 右长钉起，D4 左长钉起");
             Fetters(s,fire,40.6,1,rng.Next(4,8));
             s.Hit(42.7,"灼热咆哮",11099,target:h,cast:2,hint:Role(h)+" 去长边正中放热风")
-                .Tell(h,"沿长边中线向外，远离队友");
+                .Guide(h,"沿长边中线向外，远离队友");
             var before=middle.ToArray();
             before[h]=R(axis+180,18);
             before[6]=R(axis+123,15.7);
@@ -250,7 +250,7 @@ namespace Simulant.Content.UltimateRoutes
                 after[6]=R(axis+turn,i==3?5.5:15.7);
                 after[7]=R(axis-turn,i==3?5.5:15.7);
                 Erupt(s,fire,48.8+2*i,after,before,i).Spread(14,h)
-                    .Tell(6,i<2?"右路转短边钉":"压完短钉回中").Tell(7,i<2?"左路转短边钉":"压完短钉回中");
+                    .Guide(6,i<2?"右路转短边钉":"压完短钉回中").Guide(7,i<2?"左路转短边钉":"压完短钉回中");
                 before=after;
             }
             // Both eruptions must overlap each nail twice. The route deliberately delays the kills
@@ -305,7 +305,7 @@ namespace Simulant.Content.UltimateRoutes
                 double t=new[]{121.1,122.5,124.0,125.4}[i];
                 var b=s.Hit(t,"深红旋风 "+(i+1)+"/4"+(i==real?" · 真身":""),11103,p,
                     "第四钉起，逆时针跟进，第 "+(real+1)+" 冲附十字",source:line[i],cast:3)
-                    .Spread(14,other).Tell(other,"热风在队伍对面同步转");
+                    .Spread(14,other).Guide(other,"热风在队伍对面同步转","热风");
                 Dash(b,nailAngles[i]); s.Hide(t+.1,line[i]);
                 if(i==real) Cross(s,s.Hit(t+2.2,"觉醒十字余焰",11104,lead:2),nailAngles[i]+45);
             }
@@ -501,7 +501,7 @@ namespace Simulant.Content.UltimateRoutes
             }
             // LB decisions are positional cues. No real LB bar, damage, or lethal failed casts.
             s.Hit(10,"魔导浮游炮 · 自爆读条",0,Except(7,P(0,10),P(0,7)),"D4 法系 LB3 瞄准场心")
-                .Tell(7,"第一个极限技，盖住六个浮游炮").Face(7,C);
+                .Guide(7,"第一个极限技，盖住六个浮游炮","第一个极限技").Face(7,C);
             s.Hit(15.8,"自爆前清场",0,All(P(0,5)),"准备治疗 LB3，驱散死亡宣告");
             s.Place(17.5,mage,C);
             s.Hit(18.2,"毒雾",11123,hint:"全队濒死，H1 准备治疗 LB3");
@@ -656,7 +656,7 @@ namespace Simulant.Content.UltimateRoutes
                 .Link(-wind-1,6,MesohighLink).Spread(3,6),6,P(0,18));
             Weight(s,titan,1119.5-z,one,c,"保持分组，观察灼热");
             s.Hit(1119.5-z,"灼热咆哮",11099,hint:Role(burning)+" 去南，另一奶北",target:burning,source:fire,cast:2)
-                .Tell(burning,"热风留南，稍后接线");
+                .Guide(burning,"热风留南，稍后接线","热风");
             s.Hide(1121-z,wind);
             var two=Slots(i=>i<2?P(9,-7):i==burning?P(0,15):P(0,-14));
             Drop(s,s.Hit(1123.2-z,"飞翎雨",11085,two,"避雨，热风留南，双坦再接",source:wind).Spread(14,burning),
@@ -704,10 +704,10 @@ namespace Simulant.Content.UltimateRoutes
             s.Hit(1164.4-z,"光辉炎柱",11133,outwards,"离开场心",cast:3.2).Ground(C).Circle(C,12);
             s.Hit(1167.5-z,"扩散射线",11128,outwards,"MT 正面独吃，盾奶补盾",target:0).Spread(10,0);
             var inside=Except(0,P(0,7),P(0,-7));
-            s.Hit(1171.6-z,"火神爆裂",11508,inside,"回内，以盾或防击退抵消").Tell(3,"提前补盾");
+            s.Hit(1171.6-z,"火神爆裂",11508,inside,"回内，以盾或防击退抵消").Guide(3,"提前补盾");
             s.Hit(1173.6-z,"台风眼",11090,inside,"内圈",cast:3).Donut(C,12);
             Laser(s,1179.2-z,1,Except(1,P(8,0),P(0,-7)));
-            s.Hit(1183.3-z,"火神爆裂",11508,inside,"以盾或防击退抵消").Tell(3,"提前补盾");
+            s.Hit(1183.3-z,"火神爆裂",11508,inside,"以盾或防击退抵消").Guide(3,"提前补盾");
             s.Hit(1185.5-z,"台风眼",11090,inside,"内圈",cast:3).Donut(C,12);
             s.Hit(1190-z,"扩散射线",11128,inside,"MT 单吃",target:0).Spread(10,0);
             s.Hit(1195-z,"乱击之究极幻想",11597,All(C),"双坦西南，其他人西北扇形散开",cast:3);
@@ -722,13 +722,13 @@ namespace Simulant.Content.UltimateRoutes
             int stone=roles[0], songA=roles[3], songB=roles[4], pillar=roles[5];
             var fan=Slots(i=>i<2?P(-10,11):R(280+(i-2)*14,16));
             var decide=s.Hit(1201.2-z,"乱击分工",0,fan,"地火顺时针，绿标和无标去西南",lead:4)
-                .Mark(songA,16).Mark(songB,16).Tell(songA,"寒风，躲坦后").Tell(songB,"寒风，躲坦后")
-                .Tell(pillar,"无标，跟坦后准备引光柱");
-            foreach(int i in eruption) decide.Tell(i,"地火，顺时针");
+                .Mark(songA,16).Mark(songB,16).Guide(songA,"寒风，躲坦后","寒风").Guide(songB,"寒风，躲坦后","寒风")
+                .Guide(pillar,"无标，跟坦后准备引光柱","无标");
+            foreach(int i in eruption) decide.Guide(i,"地火，顺时针","地火");
             var bait=Slots(i=>eruption.Contains(i)?R(354,15):i==0?P(-10,5):i==1?P(-5,8):P(-11,10));
             s.Hit(1205.1-z,"引导地火",0,bait,"地火北侧起，寒风和光柱到坦克身后");
             s.Hit(1205.7-z,"花岗岩牢狱点名",11115,hint:"地火三人中 "+Role(stone)+" 末圈入牢",
-                target:stone,source:titan).Tell(stone,"第四圈放在东南分身后");
+                target:stone,source:titan).Guide(stone,"第四圈放在东南分身后","第四圈");
             for(int j=0;j<4;j++){
                 var move=bait.ToArray();
                 foreach(int i in eruption)
@@ -765,7 +765,7 @@ namespace Simulant.Content.UltimateRoutes
                 rain1[pillar],rain1[0]);
             for(int j=0;j<6;j++)
                 s.Hit(1213.7-z+j*1.1,"追踪光柱 "+(j+1)+"/6",11139,source:weapon,lead:1)
-                    .Puddles().Trail(pillar,1.35,3).Tell(pillar,"向北持续跑动");
+                    .Puddles().Trail(pillar,1.35,3).Guide(pillar,"向北持续跑动");
             var beam=P(-19,0);
             s.Hit(1216.8-z,"魔科学激光 · 中",11140,hint:"避开中线，救牢",cast:3)
                 .Line(beam,beam+Dir(90,44),4);
@@ -831,7 +831,7 @@ namespace Simulant.Content.UltimateRoutes
             var orbs=Enumerable.Range(0,8).Select(_=>s.Actor(8736,2324,C,false)).ToArray();
             s.Start=All(P(0,-5));
             s.Place(2.5,weapon,C);
-            s.Hit(5.4,"坦克 LB3",0,s.Start,"读条后半由 MT 开坦克 LB3").Tell(0,"保护全队");
+            s.Hit(5.4,"坦克 LB3",0,s.Start,"读条后半由 MT 开坦克 LB3").Guide(0,"保护全队");
             s.Hit(7.5,"究极",11147,s.Start,"全队减伤",cast:5).Stack(0,8,8);
             var start=Slots(i=>R(i<2?225:135,3));
             s.Hit(17.7,"以太波动",11144,start,"双坦西南，其他人东南，开坦克 LB1 后击退",cast:4,tolerance:1.6)

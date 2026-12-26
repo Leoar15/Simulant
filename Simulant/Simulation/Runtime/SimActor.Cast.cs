@@ -277,7 +277,7 @@ namespace Simulant.Simulation.Runtime
         {
             if (target != null)
             {
-                if (!target.IsActive || !target.Entity.IsTargetable || target.Entity.HP == 0)
+                if (!target.IsActive || (!target.IsBlindAi && !target.Entity.IsTargetable) || target.Entity.HP == 0)
                     return false;
 
                 Entity.ExecuteActionEffect(action.RowId, target.Entity);

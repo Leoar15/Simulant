@@ -34,7 +34,7 @@ namespace Simulant.Content.U6a.Presets
                         new Vector2(5.5f, 13), new Vector2(-.3f, 9.3f), new Vector2(.3f, 9.3f),
                         new Vector2(-5.5f, 14), new Vector2(5.5f, 14) };
                     MoveBreathParty(slot => Center + initial[slot], start, start + .1);
-                    GameChat.SendEcho("［莫古力·一冰火］南侧三角，左 H1/D3、右 H2/D4、中 D1/D2。同色组的 D2、D3、D4 对换。");
+                    GuideEcho("［莫古力·一冰火］南侧三角，左 H1/D3、右 H2/D4、中 D1/D2。同色组的 D2、D3、D4 对换。");
                 }, "三角冰火预站位");
             tl.At(start, () =>
             {
@@ -68,7 +68,7 @@ namespace Simulant.Content.U6a.Presets
             {
                 MoveBreathParty(slot => Center + (slot < 2 ? new Vector2(slot == 0 ? -4 : 4, -14) :
                     new Vector2((slot - 4.5f) * .4f, -9)), start + 13.25, start + 13.5);
-                GameChat.SendEcho("［莫古力·双龙俯冲］去 A 侧等待。双坦挡第一人，MT 左 ST 右。渐冻吃邪龙，渐热吃圣龙。");
+                GuideEcho("［莫古力·双龙俯冲］去 A 侧等待。双坦挡第一人，MT 左 ST 右。渐冻吃邪龙，渐热吃圣龙。");
             }, "双龙俯冲北侧预站位");
             tl.At(start + 13.5, () =>
             {
@@ -81,7 +81,7 @@ namespace Simulant.Content.U6a.Presets
                 }
                 MoveBreathParty(_breathPlan.DiveStation, start + 17.75, start + 19.85);
                 string side = _breathPlan.AssignedLane(PlayerSlot - 1) == 0 ? "左" : "右";
-                GameChat.SendEcho("［莫古力·双龙俯冲］" + (_breathPlan.FireLeft ? "左邪右圣" : "左圣右邪") +
+                GuideEcho("［莫古力·双龙俯冲］" + (_breathPlan.FireLeft ? "左邪右圣" : "左圣右邪") +
                     "，你去" + side + (PlayerSlot <= 2 ? "侧最前方。" : "侧坦克身后，站稳停手。"));
             }, "双龙出现并选相反属性半场");
             tl.At(start + 14.7, () =>
@@ -95,7 +95,7 @@ namespace Simulant.Content.U6a.Presets
             tl.At(start + 20.10, () =>
             {
                 MoveBreathParty(P6BreathPlan.NorthWall, start + 25.7, start + 26.75);
-                GameChat.SendEcho("［莫古力·双龙落地］贴北墙躲距离衰减，D1、D2 在正北等待最后一次传毒。");
+                GuideEcho("［莫古力·双龙落地］贴北墙躲距离衰减，D1、D2 在正北等待最后一次传毒。");
             }, "躲双龙落地距离衰减");
             tl.At(start + 21, ClearTransformedElements, "清理未消除的热病与冻结");
             tl.At(start + 21.7, () =>
@@ -178,7 +178,7 @@ namespace Simulant.Content.U6a.Presets
                 instruction = (_breathPlan.Fire(self) ? "火线，" : "冰线，") + (_breathPlan.Second ?
                     fixedSpots[self-2] + "单独接线。" : "去" + side + "，和 " + Roles[_breathPlan.Partners[self]] + " 叠在一起。");
             }
-            GameChat.SendEcho((_breathPlan.Second ? "［莫古力·二冰火］" : "［莫古力·一冰火］") + instruction);
+            GuideEcho((_breathPlan.Second ? "［莫古力·二冰火］" : "［莫古力·一冰火］") + instruction);
         }
 
         private void ResolveBlizzard()

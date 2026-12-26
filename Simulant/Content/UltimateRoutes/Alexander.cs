@@ -56,7 +56,7 @@ namespace Simulant.Content.UltimateRoutes
             for (int i=0;i<4;i++) s.Place(25,adds[i],dolls[i]);
             var pickup = Slots(i => i<2 ? P(0,i==0 ? -6 : 10) : i<4 ? P(i==2 ? -5 : 5,7) : dolls[i-4]);
             s.Hit(27,"人偶认领",0,pickup,"D1 东北、D2 西北、D3 西南、D4 东南，各压到 25% 以下再喂")
-                .Tell(1,together ? "先拉开手，引导合体" : "先合手，引导分离");
+                .Guide(1,together ? "先拉开手，引导合体" : "先合手，引导分离",together ? "合体" : "分离");
             var bait = new[] { P(0,-13),P(4,-8),P(-11,15),P(11,15),dolls[0],dolls[1],dolls[2],dolls[3] };
             if (!together) bait[1]=P(-8.2,12.3);
             bait[0]=P(.2,-13);
@@ -93,7 +93,7 @@ namespace Simulant.Content.UltimateRoutes
                 feed[d] = P(d==4 || d==7 ? 2 : -2,1);
                 s.Place(times[i]-.3,adds[d-4],feed[d]);
                 s.Hit(times[i],"喂人偶 " + (i+1),18464,feed,Role(d)+" 带人偶进本体，其余留在外侧",
-                    source:adds[d-4]).Tell(d,"确认血量低于 25% 后靠近");
+                    source:adds[d-4]).Guide(d,"确认血量低于 25% 后靠近");
                 s.Hide(times[i]+.25,adds[d-4]);
                 if (i==1) Exhaust(s,50.3,feed,dolls,adds,2);
             }
@@ -244,13 +244,16 @@ namespace Simulant.Content.UltimateRoutes
             var afflict=s.Hit(241.3-P2,"非最终审判",18494,grid,
                 (first==0 ? "TN" : "DPS")+" 持毒。前两传按职能，后三四传看终审",cast:4).Spread(2);
             for (int i=0;i<8;i++)
-                afflict.Tell(i,(i/4==first/4 ? "持有 "+alpha[colors[i%4]] : "无毒")+"，一传找 "+Role(i^4));
+                {
+                    string status=i/4==first/4 ? "持有 "+alpha[colors[i%4]] : "无毒";
+                    afflict.Guide(i,status+"，一传找 "+Role(i^4),status);
+                }
             int h=2+rng.Next(2);
             int lightning=4+rng.Next(4);
             var dps=Enumerable.Range(4,4).Where(x=>x!=lightning).ToArray();
             int hNext=5-h;
             s.Hit(247.4-P2,"系统连接",18495,hint:Role(h)+" 水、"+Role(lightning)+" 雷",cast:3)
-                .Mark(h,68).Mark(lightning,69).Tell(h,"第一水，去北").Tell(lightning,"第一雷，找 ST");
+                .Mark(h,68).Mark(lightning,69).Guide(h,"第一水，去北","第一水").Guide(lightning,"第一雷，找 ST","第一雷");
             int rotation=rng.Next(4)*45;
             int[] sectors={75,255,285,15,105,195,345,165};
             var bait=Slots(i=>R(rotation+sectors[i],17.8));
@@ -300,7 +303,7 @@ namespace Simulant.Content.UltimateRoutes
             int ice=rng.Next(2);
             var missiles=s.Hit(284.4-P2,"导弹齐发",18509,hint:Role(ice)+" 引冰。"+
                 (swap ? "双三连同侧，近战交换" : "三连左右各一，保持原侧"),cast:3);
-            missiles.Mark(ice,67).Tell(ice,"冰圈靠北，冻住水柱");
+            missiles.Mark(ice,67).Guide(ice,"冰圈靠北，冻住水柱","冰圈");
             foreach (int i in marked) missiles.Mark(i,65).Tell(i,"三连点名");
             var ground=Slots(i=>i==ice ? P(0,-10) : i<2 ? P(-8,-2) :
                 i<4 ? P(13,i==2 ? -11 : 11) : P(side[i]*4,i<6 ? 1 : 5));
@@ -454,7 +457,8 @@ namespace Simulant.Content.UltimateRoutes
                     i!=tn[2] && i!=damage[2] || Dist(p[tn[2]],p[damage[2]])>=30);
             stasis.Link(tn[1],damage[1],28).Link(tn[2],damage[2],29);
             string[] duty={"无标 · 引导东侧","红绿线 · 靠近","蓝线 · 拉远","加重刑 · 远离引导"};
-            for (int j=0;j<4;j++) stasis.Tell(tn[j],duty[j]).Tell(damage[j],duty[j]);
+            string[] mark={"无标","红绿线","蓝线","加重刑"};
+            for (int j=0;j<4;j++) stasis.Guide(tn[j],duty[j],mark[j]).Guide(damage[j],duty[j],mark[j]);
             int blueCC=side==1 ? tn[2] : damage[2];
             int[] swords={tn[side<0 ? 0 : 1],damage[side<0 ? 0 : 1],blueCC};
             int[] fire={tn[side<0 ? 1 : 0],damage[side<0 ? 1 : 0]};
@@ -549,7 +553,7 @@ namespace Simulant.Content.UltimateRoutes
             crossPos[tether]=R(approach+90,16);
             crossPos[0]=R(approach-90,15);
             s.Hit(581-P3,"时空潜行",18526,hint:"面朝真心，双坦和分摊去左，其余去右",cast:5)
-                .Tell(shared,"分摊，跟双坦").Tell(tether,"蓝线拉远，稍后去西引剑");
+                .Guide(shared,"分摊，跟双坦","分摊").Guide(tether,"蓝线拉远，稍后去西引剑","蓝线");
             s.Hit(589.1-P3,"连带刑与加重刑",18530,crossPos,
                 "双坦分摊，蓝线拉开，十字结算前别动",lead:7,target:shared)
                 .Stack(shared,4,3).Link(0,tether,29)
@@ -649,12 +653,12 @@ namespace Simulant.Content.UltimateRoutes
             finish[order[0]]=start[order[0]];
             finish[order[4]]=start[order[4]];
             var lockOn=s.Hit(19.2,"强制移动 · 起点",0,start,"白大西、黑大东，小光暗靠黑大西侧",lead:9,tolerance:2);
-            lockOn.Tell(order[0],"白大，远离其他白光").Tell(order[4],"黑大，站在小暗东侧")
+            lockOn.Guide(order[0],"白大，远离其他白光","白大").Guide(order[4],"黑大，站在小暗东侧","黑大")
                 .Check((p,i)=>i==order[0] || i==order[4] || (Array.IndexOf(order,i)<4 ?
                     Dist(p[i],p[order[0]])>=22 : Dist(p[i],p[order[4]])<=5 && p[i].X<p[order[4]].X));
             for(int i=1;i<4;i++)
             {
-                lockOn.Tell(order[i],"白小，向白大走").Tell(order[i+4],"黑小，背离黑大走");
+                lockOn.Guide(order[i],"白小，向白大走","白小").Guide(order[i+4],"黑小，背离黑大走","黑小");
             }
             s.Hit(23,"强制移动 · 落点",0,finish,"手动模拟强制移动，白大黑大原地",tolerance:3)
                 .Check((p,i)=>i==order[0] || i==order[4] || (Array.IndexOf(order,i)<4 ?
@@ -682,7 +686,7 @@ namespace Simulant.Content.UltimateRoutes
                 var b=s.Hit(316.4+5*i,"时间牢狱 "+(i+1)+"/7",0,locked,
                     Role(occupant)+" 进牢，已入牢者保持原位",lead:4.9,tolerance:4)
                     .Tower(jail,3,1).Tell(occupant,"本轮进牢");
-                for(int k=0;k<i;k++) b.Tell(sequence[k],"已入牢，保持原位");
+                for(int k=0;k<i;k++) b.Guide(sequence[k],"已入牢，保持原位","已入牢");
             }
             s.Hit(347.6,"时间牢狱 · 狂暴线",18583,hint:"D1 最后输出，练习结束",cast:42);
             return s;
@@ -750,8 +754,8 @@ namespace Simulant.Content.UltimateRoutes
             s.Hit(57.6,"未来观测 α",18555,All(C),"记录两次动静、远刑与分摊，以及没有发射十字的分身",cast:5);
             s.Hit(66.8,"投影 α · 第一次",first ? 19213u : 19214u,hint:first ? "先动" : "先停");
             var vision=s.Hit(72.7,"投影 α · 远刑",18596,target:big,hint:"看自己承担的判决");
-            vision.Tell(big,"远刑 · 单独去不发射十字的分身前").Tell(shared,"分摊 · 和无标同组");
-            for(int i=2;i<8;i++) vision.Tell(draw[i],i<5 ? "无标 · 进分摊" : "加重刑 · 避开分摊");
+            vision.Guide(big,"远刑 · 单独去不发射十字的分身前","远刑").Guide(shared,"分摊 · 和无标同组","分摊");
+            for(int i=2;i<8;i++) vision.Guide(draw[i],i<5 ? "无标 · 进分摊" : "加重刑 · 避开分摊",i<5 ? "无标" : "加重刑");
             s.Hit(73.5,"投影 α · 连带刑",18598,lead:0,target:shared);
             for (int i=5;i<8;i++) s.Hit(73.5,"投影 α · 加重刑",18597,lead:0,target:draw[i]);
             s.Hit(74.9,"投影 α · 第二次",second ? 18585u : 18858u,hint:second ? "后动" : "后停");
@@ -762,7 +766,7 @@ namespace Simulant.Content.UltimateRoutes
             }
             var forecast=s.Hit(82.6,"未来确定 α",18556,hint:"顺序 "+(first ? "动" : "停")+
                 (second ? "动" : "停")+"，远刑去 "+Bearing(point-C)+"，其余去对面",cast:22);
-            for(int i=0;i<8;i++) forecast.Tell(draw[i],vision.Prompts[draw[i]]);
+            for(int i=0;i<8;i++) forecast.Guide(draw[i],vision.Prompts[draw[i]],vision.BlindPrompts[draw[i]]);
             s.Hide(85.6,0);
             s.Hit(88.8,"未来确定 α · 就位",0,solution,"远刑单走，分摊左，加重右，先准备动静",lead:6);
             Ordained(s,89.8,first,true);

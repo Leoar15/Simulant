@@ -111,7 +111,7 @@ namespace Simulant.Content.U6a.Presets
                 _meteorGauge=true;
                 EntityManager.ShowLimitBreakGauge(Party[7],3,20000);
             }
-            GameChat.SendEcho("［八陨石］按地图标点选中魔纹，D1 西 D、D2 东 B，近战靠近至 6 米内。D3 北 A、D4 南 C，法系可向 C 放 LB2。坦奶选斜点或到两圈之间群攻。");
+            GuideEcho("［八陨石］按地图标点选中魔纹，D1 西 D、D2 东 B，近战靠近至 6 米内。D3 北 A、D4 南 C，法系可向 C 放 LB2。坦奶选斜点或到两圈之间群攻。");
         }
         private void ObserveMeteor()
         {

@@ -39,7 +39,7 @@ namespace Simulant.Content.UltimateRoutes
                 Party[i].Pos=travel.Opening[i];
             }
             ReportPracticeEntries("离开场地",Array.Empty<int>());
-            var timeline=Compile(stage,travel,actors,effects,Self,_options.Guidance,()=>RequestFinish(index,scope));
+            var timeline=Compile(stage,travel,actors,effects,Self,EntityManager.BlindPractice ? 0 : _options.Guidance,()=>RequestFinish(index,scope));
             _chapterOrigin=Scheduler.ElapsedSeconds;
             Scheduler.PlayAt(timeline,_chapterOrigin,_chapterOrigin,scope);
         }
@@ -180,8 +180,10 @@ namespace Simulant.Content.UltimateRoutes
                 actor.ActorControl(ActorControlCategory.TargetIcon,icon.Value,actor.Id);
             }
             string text=beat.Name;
-            if(beat.Target>=0)text+=" → "+Layout.Role(beat.Target);
-            if(beat.Prompts.TryGetValue(self,out var personal))text+="　"+personal;
+            if(beat.Target>=0 && (!EntityManager.BlindPractice || beat.Target==self))
+                text+=" → "+Layout.Role(beat.Target);
+            var prompts=EntityManager.BlindPractice ? beat.BlindPrompts : beat.Prompts;
+            if(prompts.TryGetValue(self,out var personal))text+="　"+personal;
             if(guidance>0)
             {
                 if(!string.IsNullOrEmpty(beat.Hint))text+="　"+beat.Hint;

@@ -41,14 +41,15 @@ namespace Simulant.Content.U6a.Presets
             catch (Exception e) { _host.LogWarning("双龙布景切换失败，保留双龙和机制判定。"+e.Message); }
         }
 
-        protected abstract bool HasDragonEffects { get; }
-        protected abstract void ClearDragonEffects();
-        internal sealed override bool HasPendingCleanup => _sceneOwner!=0 || HasDragonEffects;
+        protected virtual bool HasDragonEffects => false;
+        protected virtual void ClearDragonEffects() { }
+        internal sealed override bool HasPendingCleanup => _sceneOwner!=0 || HasDragonEffects || VfxManager.HasEffect(this);
         protected sealed override void OnStop()
         {
             try { ClearDragonEffects(); }
             finally
             {
+                P6WingCue.ClearImpacts(this);
                 if (_sceneOwner!=0) ChangeScenery(_sceneOwner,true);
                 _sceneOwner=0;
             }

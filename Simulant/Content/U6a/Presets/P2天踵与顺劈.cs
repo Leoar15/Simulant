@@ -31,7 +31,7 @@ namespace Simulant.Content.U6a.Presets
                 EntityManager.SetPartyEnmity(_boss,100,85,4,4,6,6,6,6);
                 for(int s=0;s<8;s++) Party[s].Pos=OpeningPoint(s,false);
                 Move(s=>OpeningPoint(s,false),1,14);
-                GameChat.SendEcho("［莫古力·骑神］MT 北，其余七人南。隐慈读条结束后顺时针躲扇，再由 MT 单接三次顺劈。");
+                GuideEcho("［莫古力·骑神］MT 北，其余七人南。隐慈读条结束后顺时针躲扇，再由 MT 单接三次顺劈。");
             },"骑神开场南北分组");
             timeline.At(6.08,()=>ResolveTankCleave(true,false),"骑神开场范围普攻一");
             timeline.At(9.20,()=>ResolveTankCleave(true,false),"骑神开场范围普攻二");
@@ -118,13 +118,13 @@ namespace Simulant.Content.U6a.Presets
                 _hermenost.ActorSetPos(V(Reserve),0);
                 _axe.ActorSetPos(V(Reserve),0);
                 Move(s=>s==1 ? P2StrengthPlan.Center+new Vector2(-5,0) : OpeningPoint(s,false),46,54.5);
-                GameChat.SendEcho("［莫古力·天踵］MT 朝北拉正，ST 等在西侧。天踵锁定一仇，读条中可挑衅，结算后交接正面。");
+                GuideEcho("［莫古力·天踵］MT 朝北拉正，ST 等在西侧。天踵锁定一仇，读条中可挑衅，结算后交接正面。");
             },"六塔后回位");
             timeline.At(48.36,()=>ResolveTankCleave(true,false),"古代爆震后范围普攻");
             timeline.At(50.40,()=>{
                 _heelTarget=CurrentTank();
                 _boss.Cast(0x63C7u,target:Party[_heelTarget],castTime:4,executeOnFinish:false);
-                if(Guidance!=0)
+                if(Guidance!=0 && !EntityManager.BlindPractice)
                     GameChat.SendEcho("［天踵］锁定 "+P2StrengthPlan.Roles[_heelTarget]+"。换坦后分开站位，或在天踵结算前开无敌覆盖三次顺劈。");
             },"天踵锁定一仇");
             timeline.At(54.40,()=>{

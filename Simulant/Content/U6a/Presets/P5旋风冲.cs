@@ -137,9 +137,9 @@ namespace Simulant.Content.U6a.Presets
                     MoveBot(i, World(BaitSpot(i)), 5.4, 6.1);
                 var mine = Array.IndexOf(_partyOrder, PlayerSlot - 1);
                 if (UseMoogleGuide)
-                    GameChat.SendEcho("［莫古力风枪］白龙为北，双枪交叉到南侧，蓝点去十点。右侧从北到南 " +
+                    GuideEcho("［莫古力风枪］白龙为北，双枪交叉到南侧，蓝点去十点。右侧从北到南 " +
                         string.Join("、",_partyOrder.Skip(3).Select(s=>Slots[s])) + "。线消失后向内让开旋风。");
-                else GameChat.SendEcho("［一运旋风冲］" + (mine < 2 ? "你有枪线，向连线骑士的对面引导。" :
+                else GuideEcho("［一运旋风冲］" + (mine < 2 ? "你有枪线，向连线骑士的对面引导。" :
                     mine == 2 ? "你是蓝点，去旋风龙的左侧远离全队。" : "你无点名，去旋风龙右侧。"));
             }, "双枪连线、蓝点与旋风冲读条");
             if(FirstOnly==0) AddTail(timeline);

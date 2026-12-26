@@ -61,13 +61,13 @@ namespace Simulant.Content.UltimateRoutes
             var start=(Vector2[])others.Clone();
             start[bait]=R(a,19.5);
             s.Hit(first-1.15,"液体地狱 · 起点",0,start,"其余人留在内侧",5,3)
-                .Tell(bait,"贴边顺时针引五滩，第一发前就起跑");
+                .Guide(bait,"贴边顺时针引五滩，第一发前就起跑","五滩点名");
             for(int i=0;i<5;i++)
             {
                 var next=(Vector2[])others.Clone();
                 next[bait]=R(a+(i+1)*20,19.5);
                 s.Hit(first+i*1.15,"液体地狱 "+(i+1),9901,next,"顺时针",1.15,3,source:source)
-                    .Puddles().Trail(bait,1.15,5.7).Tell(bait,"保持跑动，已放 "+(i+1)+"/5");
+                    .Puddles().Trail(bait,1.15,5.7).Guide(bait,"保持跑动，已放 "+(i+1)+"/5");
             }
         }
 
@@ -95,7 +95,7 @@ namespace Simulant.Content.UltimateRoutes
             for(int i=0;i<marked.Length;i++)
             {
                 spots[marked[i]]=Node(i);
-                telegraph.Mark(marked[i],118).Tell(marked[i],"接第 "+(i+1)+" 圈"+(wind?"，旋风后再入":""));
+                telegraph.Mark(marked[i],118).Guide(marked[i],"接第 "+(i+1)+" 圈"+(wind?"，旋风后再入":""),"第 "+(i+1)+" 圈");
             }
             var soak=s.Hit(resolve,"魔力球 · 入圈",0,spots,"其他人避开黑圈和球路",5,3,marked[0],source);
             for(int i=0;i<marked.Length;i++)
@@ -165,7 +165,7 @@ namespace Simulant.Content.UltimateRoutes
             var stackSeven=All(P(0,4));
             stackSeven[fire]=R(160,19);
             s.Hit(105,"火球 · 七人分摊",9900,stackSeven,"放火留场外，其余人集合",target:stack)
-                .Mark(stack,117).Stack(stack,4,7).Tell(fire,"不要带火进人群");
+                .Mark(stack,117).Stack(stack,4,7).Guide(fire,"不要带火进人群","火");
             s.Hit(111.4,"死刑 · 换坦",9897,south,"ST 接仇恨",target:0,cast:4);
             s.Hit(114.4,"垂直下落 · 顺劈",9896,Slots(i=>i==1?P(0,15):P(0,3)),"ST 朝南",target:1)
                 .Check((p,i)=>Clear(p,i,new[]{1},Node(2),60));
@@ -202,12 +202,12 @@ namespace Simulant.Content.UltimateRoutes
         {
             int[] seats=Shuffle(rng);
             s.Hit(at-6.1,"雷光链 · 点名",9927,source:actor,lead:0)
-                .Tell(seats[0],"雷去西北").Tell(seats[1],"雷去东北");
+                .Guide(seats[0],"雷去西北","雷").Guide(seats[1],"雷去东北","雷");
             var stack=All(P(0,3));
             stack[seats[0]]=P(inside?-4:-9,-3);
             stack[seats[1]]=P(inside?4:9,-3);
             return s.Hit(at,"雷光链 · 双雷",9928,stack,inside?"月环内北侧分雷":"两侧放雷",source:actor,target:seats[0])
-                .Spread(5.1,seats[0],seats[1]).Tell(seats[0],"左雷").Tell(seats[1],"右雷");
+                .Spread(5.1,seats[0],seats[1]).Guide(seats[0],"左雷","雷").Guide(seats[1],"右雷","雷");
         }
 
         // S = share, I = inside, O = outside, D = random single dive requiring a spread.
@@ -272,8 +272,8 @@ namespace Simulant.Content.UltimateRoutes
                     p[bolts[1]]=R(120,6);
                     double lightning=thunderFirst?impact:cleanse;
                     s.Hit(lightning-6.1,"雷光链 · 点名",9927,source:thunder,lead:0)
-                        .Tell(bolts[0],"先去"+Bearing(p[bolts[0]])+"放雷")
-                        .Tell(bolts[1],"先去"+Bearing(p[bolts[1]])+"放雷");
+                        .Guide(bolts[0],"先去"+Bearing(p[bolts[0]])+"放雷","雷")
+                        .Guide(bolts[1],"先去"+Bearing(p[bolts[1]])+"放雷","雷");
                     s.Hit(lightning,"雷光链 · 双雷",9928,source:thunder,target:bolts[0],lead:0)
                         .Spread(5.1,bolts[0],bolts[1]);
                 }
@@ -281,7 +281,7 @@ namespace Simulant.Content.UltimateRoutes
                     .Ground(drop).Circle(drop,4);
                 s.Hit(cleanse,"死宣解除 "+(i+1),0,pickup,
                     Role(take)+" 取白点，其他人让开",1.5,3)
-                    .Tower(drop,1.85,1).Tell(take,"回到白点").Check((p,j)=>j!=take || Vector2.Distance(p[j],drop)<1.85);
+                    .Tower(drop,1.85,1).Guide(take,"回到白点").Check((p,j)=>j!=take || Vector2.Distance(p[j],drop)<1.85);
             }
         }
 
@@ -346,13 +346,13 @@ namespace Simulant.Content.UltimateRoutes
             Doom(s,rng,46.9,2,dragons[3],dragons[4],3);
             Claws(s,57.3,0,0);
             s.Hit(64,"烈火球二",9925,Slots(i=>i==fire[1]?P(0,13):C),"第二次火线出去",target:fire[1],source:dragons[0]).Link(-dragons[0]-1,fire[1],5)
-                .Spread(4.1,fire[1]).Tell(fire[1],"火线单吃，第三次火也别进");
+                .Spread(4.1,fire[1]).Guide(fire[1],"火线单吃，第三次火也别进","火线");
             Lightning(s,rng,68,dragons[2]);
             Quote(s,rng,0,71.3,rng.Next(2)==0?"SI":"SO",C);
             Doom(s,rng,75.7,3,dragons[3],dragons[4],2.3,dragons[2]);
             var three=Slots(i=>i==fire[1]?P(0,-8):P(0,3));
             s.Hit(89.8,"烈火球三",9925,three,"第二次单吃者留外，其余人分摊",target:fire[2],source:dragons[0]).Link(-dragons[0]-1,fire[2],5)
-                .Stack(fire[2],4,7).Tell(fire[1],"仍有火，别进人群");
+                .Stack(fire[2],4,7).Guide(fire[1],"仍有火，别进人群","仍有火");
             Claws(s,93.2,0,0);
             Quote(s,rng,0,104.5,rng.Next(2)==0?"DI":"DO",C);
             s.Place(110,0,C);
@@ -391,9 +391,9 @@ namespace Simulant.Content.UltimateRoutes
             {
                 int slot=picks[i];
                 var to=R(angles[i],20);
-                s.Hit(137.6+i*4,"绿标 "+(i+1),0,lead:0).Mark(slot,20).Tell(slot,"去"+Bearing(to)+"诱导");
+                s.Hit(137.6+i*4,"绿标 "+(i+1),0,lead:0).Mark(slot,20).Guide(slot,"去"+Bearing(to)+"诱导");
                 s.Hit(143.5+i*4,"五龙诱导 "+(i+1)+" · "+(i==1?"单龙":"双龙"),0,
-                    Slots(j=>j==slot?to:C),"落点确定后回中",4,3).Tell(slot,"把俯冲引向外圈");
+                    Slots(j=>j==slot?to:C),"落点确定后回中",4,3).Guide(slot,"把俯冲引向外圈");
             }
             for(int i=0;i<4;i++)
             {
@@ -487,7 +487,7 @@ namespace Simulant.Content.UltimateRoutes
         {
             foreach(int i in marked)
             {
-                wave.Mark(i,40).Tell(i,"到外侧引地火");
+                wave.Mark(i,40).Guide(i,"到外侧引地火");
                 s.Hit(wave.At,"大地摇动 · 扇形",9946,lead:0).Ground(C).Aim(C,wave.Spots[i]);
             }
         }
@@ -529,7 +529,7 @@ namespace Simulant.Content.UltimateRoutes
             }
             var stacks=s.Hit(53.6,"百万核爆 · 三人分摊",9950,pattern,"无圈输出去北，两奶左右散开",3,3,share[0])
                 .Stack(share[0],4,3);
-            foreach(int i in share)stacks.Mark(i,39).Tell(i,"南侧三人分摊");
+            foreach(int i in share)stacks.Mark(i,39).Guide(i,"南侧三人分摊","三人分摊");
             var targets=Shuffle(rng,2,3,4,5,6,7);
             stacks.Link(targets[0],-1,4).Link(targets[1],-1,4);
             int[] cones={solo,2,3};
@@ -589,16 +589,16 @@ namespace Simulant.Content.UltimateRoutes
             var marks=s.Hit(14.1,"百万核爆 · 分组",0,lead:0);
             for(int i=0;i<4;i++)
             {
-                marks.Mark(marked[i],39).Tell(marked[i],"去南侧分摊");
+                marks.Mark(marked[i],39).Guide(marked[i],"去南侧分摊");
                 share[towers[i]]=R(dirs[i]+24,13);
                 tower[towers[i]]=R(dirs[i],16.5);
-                marks.Tell(towers[i],"去"+Bearing(tower[towers[i]])+"踩塔");
+                marks.Guide(towers[i],"去"+Bearing(tower[towers[i]])+"踩塔","踩塔组");
                 var hole=R(dirs[i]+27,20);
                 s.Hit(19.5+i*1.2,"超新星 "+(i+1),9919,lead:0,source:2).Ground(hole).Circle(hole,5);
             }
             var stack=s.Hit(21.4,"百万核爆 · 四人分摊",9950,share,"有圈南集合，无圈在塔边等黑洞",7,3,marked[0])
                 .Stack(marked[0],4,4);
-            foreach(int i in marked)stack.Tell(i,"到南侧四人分摊");
+            foreach(int i in marked)stack.Guide(i,"到南侧四人分摊","四人分摊");
             var soak=s.Hit(23.4,"百万核爆 · 四塔",0,tower,"黑洞后进塔，一人一塔",2,2.9);
             foreach(int i in towers)TowerCast(s,soak.Tell(i,"进塔"),tower[i]);
             ReturnPrime(s,23.5);
@@ -632,7 +632,7 @@ namespace Simulant.Content.UltimateRoutes
             (first?raven:lunar).Link(targets[0],-1,4).Link(targets[1],-1,4);
             var links=Slots(i=>i<2?Node(where[i]):nael);
             Wings(s,s.Hit(20.4,"风暴之翼",9943,links,"双坦分别去另外两圈，其余六人回奈尔圈",3,3)
-                .Tell(0,"接线去巴哈圈").Tell(1,"接线去双塔圈"));
+                .Guide(0,"接线去巴哈圈","接线").Guide(1,"接线去双塔圈","接线"));
             s.Hit(21.4,"以太失控",9905,links,"留在拘束器中",1,1.95,source:1,cast:5)
                 .Tower(links[0],2,1).Tower(links[1],2,1).Tower(nael,2,6);
             ReturnPrime(s,23.4);
@@ -665,7 +665,7 @@ namespace Simulant.Content.UltimateRoutes
             for(int i=0;i<8;i++)
             {
                 string hint=(i%2==0?"逆":"顺")+"时针第 "+(1+i/2)+" 塔";
-                red.Tell(i,hint); push.Tell(i,hint);
+                red.Guide(i,hint); push.Guide(i,hint);
                 TowerCast(s,tower,towers[i]);
             }
             // Opposite cones sweep 22.5 degrees per pair. Gather behind
@@ -735,7 +735,7 @@ namespace Simulant.Content.UltimateRoutes
                     int orb=Ball(s,j,12.3+pass*4,13.3+pass*4,C);
                     s.Hit(13.3+pass*4,"魔力球",9903,lead:0,source:orb);
                     mark.Mark(seats[j],118);
-                    ball.Tell(seats[j],pass==0?"接 "+(j+1)+" 圈":"直退到边缘引球")
+                    ball.Guide(seats[j],pass==0?"接 "+(j+1)+" 圈":"直退到边缘引球",pass==0?"接 "+(j+1)+" 圈":"引球")
                         .Tell(seats[j+3],pass==0?"后备 "+(j+1)+" 圈":"拦截 "+(j+1)+" 圈")
                         .Tower(center,2,1)
                         .Check((p,k)=>k==take?Vector2.Distance(p[k],center)<2:Vector2.Distance(p[k],center)>8);

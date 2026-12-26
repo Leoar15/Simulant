@@ -229,7 +229,7 @@ namespace Simulant.Content.U7b.Presets
         {
             try
             {
-                if (slot < 0 || slot >= Party.Count || !Party[slot].IsActive)
+                if (slot < 0 || slot >= Party.Count || !Party[slot].IsActive || EntityManager.HidePartyCue(Party[slot].Id))
                     return;
 
                 VfxManager.ShowLockOn(Party[slot].Address, marker);

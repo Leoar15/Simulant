@@ -160,9 +160,10 @@ namespace Simulant.Content.U6a.Presets
             }
             int me=PlayerSlot-1;
             string axis=_p.Sector[marked[0]]%2==0 ? "南北" : "东西";
-            GameChat.SendEcho("［圣杖陨石］红标 "+string.Join("、",marked.Select(s=>P2MeteorPlan.Roles[s]))+"，"+axis+"起跑。"+
-                (UseMoogleGuide ? "整组换位，BD 双标不换。踩塔按陨石、输出、坦奶优先。" : "每个正点一坦奶一输出。"));
-            if(Guidance==1)
+            var targets="［圣杖陨石］红标 "+string.Join("、",marked.Select(s=>P2MeteorPlan.Roles[s]));
+            GuideEcho(targets+"，"+axis+"起跑。"+
+                (UseMoogleGuide ? "整组换位，BD 双标不换。踩塔按陨石、输出、坦奶优先。" : "每个正点一坦奶一输出。"),targets);
+            if(Guidance==1 && !EntityManager.BlindPractice)
             {
                 string first=_p.Inner[me]?"顺时针内塔":_p.Lane[me]==0?"正点外塔":_p.Lane[me]>0?"顺时针外塔":"逆时针外塔";
                 string finish=_p.Inner[me]?"靠场心对准顺时针斜点，借击退进塔":_p.Marked[me]?"顺时针沿外圈放七颗陨石，防击退进对面正点塔":

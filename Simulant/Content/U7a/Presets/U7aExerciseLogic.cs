@@ -522,7 +522,7 @@ namespace Simulant.Content.U7a.Presets
         protected void MarkOffender(int slot)
         {
             _failedSelf |= slot == Self;
-            if (_marked.Add(slot))
+            if (_marked.Add(slot) && !EntityManager.HidePartyCue(Party[slot].Id))
                 VfxManager.ShowLockOn(Party[slot].Address, "m0489trg_b0c");
         }
 

@@ -82,7 +82,7 @@ namespace Simulant.Content.M12s
             BossCast(11.1,5,0xB528,"境中奇焰",(float)Math.PI);
             BossCast(25.5,3,0xB4D8,"自我复制",(float)Math.PI);
             Step(24.8,36.7,"一运传统式预站位",m.Lineup,2.15f,"站 "+M12Opening.Numbers[Self]+
-                (M12Opening.Melee(Self) ? " 方向贴目标圈，见刀沿圈挪一步" : " 标朝场中一侧，和近战配对"),37.10);
+                (M12Opening.Melee(Self) ? " 方向贴目标圈，见刀沿圈挪一步" : " 标朝场中一侧，和近战配对"),37.10,"一运　自我复制");
             At(28.6,"正点四分身",v=>{
                 for(int i=0;i<4;i++)v.Place(i,m.First[i]);
             });
@@ -95,15 +95,15 @@ namespace Simulant.Content.M12s
                 float face = Face(Center,Center+forward);
                 v.Place(-1,Center,face);
                 v.Cast(-1,0xB527,4.7f,Center,face);
-                v.Cone(Center,face,180,40,4.95);
             });
             At(41.42,"躲蛇踢",v=>{
-                v.Say((m.NeedFire[Self] ? "火组，下一轮接火" : "暗组，下一轮接暗")+"。先去本体背后！");
+                v.Hint((m.NeedFire[Self] ? "火组，下一轮接火" : "暗组，下一轮接暗")+"。先去本体背后！",m.NeedFire[Self] ? "火组" : "暗组");
                 for(int s=0;s<8;s++)if(s!=Self)v.Move(s,Center-forward*4.3f,45.55,46.05);
                 v.Guide(Center-forward*4.3f,2,4.5);
             });
             At(45.95,"蛇踢正面半场",v=>{
                 if(Vector2.Dot(v.Pos[Self]-Center,forward)>=0)v.Fail("蛇踢打正面半场，先绕到本体背后。");
+                v.Cone(Center,Face(Center,Center+forward),180,40,ImpactSeconds);
             });
             At(46.3,"本体转回正北",v=>v.Place(-1,Center,(float)Math.PI));
             At(49.25,"四分身各自分裂",v=>{
@@ -116,7 +116,7 @@ namespace Simulant.Content.M12s
                     v.Place(i,m.First[i]-side);
                     v.Place(i+4,m.First[i]+side);
                 }
-                v.Say((m.NeedFire[Self] ? "跟火，找斜点" : "跟暗，找空正点的对面")+
+                v.Hint((m.NeedFire[Self] ? "跟火，找斜点" : "跟暗，找空正点的对面")+
                     (M12Opening.Melee(Self) ? "，看内侧分身" : "，看外侧分身"));
             });
             At(54.25,"火暗先跳",v=>{
@@ -219,7 +219,7 @@ namespace Simulant.Content.M12s
                 v.Place(-1,Center,(float)Math.PI);
                 v.Icon(0,0x256);
                 v.Cast(-1,0xB520,4.7f,Center,(float)Math.PI);
-                v.Say(Self<2 ? "双坦朝北一起接正面死刑" : "双重飞踢，去南侧背后");
+                v.Hint(Self<2 ? "双坦朝北一起接正面死刑" : "双重飞踢，去南侧背后");
                 for(int s=0;s<8;s++)
                 {
                     Vector2 p=s<2 ? P(s*1.2f,-4.2f) : P((s-4.5f)*.6f,3.8f);
@@ -242,8 +242,7 @@ namespace Simulant.Content.M12s
                 v.Place(-1,Center,heading);
                 v.Place(8,Center,heading);
                 v.Cast(8,0xB525,4.3f,Center,heading);
-                v.Cone(Center,heading,180,40,kick-share);
-                v.Say("转向后全员躲背后"+(Self<2 ? (Self==0 ? "，再往左出圈" : "，再往右出圈") : ""));
+                v.Hint("转向后全员躲背后"+(Self<2 ? (Self==0 ? "，再往左出圈" : "，再往右出圈") : ""));
                 for(int s=0;s<8;s++)
                 {
                     Vector2 p=Center-second*(s<2 ? 1.6f : 3.8f);
@@ -253,13 +252,14 @@ namespace Simulant.Content.M12s
             });
             At(kick,"双重飞踢第二脚",v=>{
                 if(Vector2.Dot(v.Pos[Self]-Center,second)>=0)v.Fail("第二脚打转向后的正面，双坦也要躲。");
+                v.Cone(Center,Face(Center,Center+second),180,40,ImpactSeconds);
                 for(int s=0;s<2;s++)
                 {
                     Vector2 p=Center+new Vector2(second.Y,-second.X)*(s==0 ? 12.1f : -12.1f);
                     if(s!=Self)v.Move(s,p,end-.22,end+.1);
                     else v.Guide(p,2.5f,end-kick);
                 }
-                v.Say("魔力连击，按新面向 MT 左、ST 右，其他人留背后");
+                v.Hint("魔力连击，按新面向 MT 左、ST 右，其他人留背后");
             });
             At(end,"魔力连击",v=>{
                 var pos=v.Pos;

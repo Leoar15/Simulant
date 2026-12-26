@@ -59,7 +59,7 @@ namespace Simulant.Content.U6a.Presets
             {
                 string position = mine < 3 ? Directions[mine] + "放塔" :
                     mine < 5 ? "北侧分摊" : Directions[mine - 5] + "接塔";
-                Speak(UseMoogleGuide ? "［莫古力］你是" + P3分工.Number(mine) + "号，" + position + "。一号和三号 B 上 D 下，圆圈在 C，箭头朝西处理。":
+                Guide(UseMoogleGuide ? "［莫古力］你是" + P3分工.Number(mine) + "号，" + position + "。一号和三号 B 上 D 下，圆圈在 C，箭头朝西处理。":
                     "首轮练习：" + P3分工.Number(mine) + "号，" + position + "。一号有箭头时朝西。");
                 for (int i = 0; i < 8; i++)
                 {
@@ -93,7 +93,7 @@ namespace Simulant.Content.U6a.Presets
                 {
                     ShowTower(Divers[i],_towers[i],1,2.7f,true);
                     if (UseMoogleGuide && mine == 5 + (_arrows ? 2-i : i))
-                        Speak("［莫古力］首轮接塔，去" + P3分工.TowerBearing(_towers[i] - Center) + "。");
+                        Guide("［莫古力］首轮接塔，去" + P3分工.TowerBearing(_towers[i] - Center) + "。");
                 }
             }, "首轮接塔读条与第二次走位");
             timeline.At(21.2, ResolveTowers, "首轮三塔结算");
@@ -102,7 +102,7 @@ namespace Simulant.Content.U6a.Presets
             double lockAt = P3ThreeDivePlan.Beams[0], fireAt = lockAt + 4.5;
             timeline.At(21.58, () =>
             {
-                if (mine >= 5) Speak("三号向外引导分身，武神枪锁向后躲开。");
+                if (mine >= 5) Guide("三号向外引导分身，武神枪锁向后躲开。");
                 MoveForBait(P3DivePose.Bait1Drop2, lockAt);
             }, "三号引导分身");
             timeline.At(lockAt, () => LockBeams(_towers, 0, 3), "首轮锁定最近人");

@@ -52,7 +52,7 @@ namespace Simulant.Content.U6a.Presets
                 if (UseMoogleGuide)
                 {
                     Boss.FollowTopEnmity = EnmityFollowMode.FacingOnly;
-                    GameChat.SendEcho($"［莫古力·三剑一体］{Roles[firstBait]} 接第一刀，{Roles[firstBait+1]} 接第二刀，双坦两刀后换仇。");
+                    GuideEcho($"［莫古力·三剑一体］{Roles[firstBait]} 接第一刀，{Roles[firstBait+1]} 接第二刀，双坦两刀后换仇。");
                 }
                 var order = EntityManager.GetPartyEnmityOrder(Boss);
                 if (expectedTank != _self && order.FirstOrDefault() != Party[expectedTank])

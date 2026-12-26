@@ -8,6 +8,8 @@ namespace Simulant.Content.M12s
     // Party MT ST H1 H2 D1 D2 D3 D4. Actor -1 boss, 0..7 and 34..41 clones, 8..23 casters, 24..33 spheres.
     internal sealed partial class M12Plan
     {
+        // 结算范围只用于显示本次命中，独立于读条、点名和场地预兆。
+        private const double ImpactSeconds = .55;
         internal static readonly Vector2 Center = new Vector2(100,100);
         internal static readonly string[] Roles = { "MT","ST","H1","H2","D1","D2","D3","D4" };
         internal readonly Random Rng;
@@ -25,7 +27,7 @@ namespace Simulant.Content.M12s
         internal void At(double time,string label,Action<M12View> run) => Nodes.Add(new M12Node(time,label,run));
         // Give one target per role. Bots start walking at start and get there by hit-.20. Player is NEVER moved.
         // By default grade the player's assigned point only. Set radius=0 for movement without a check (use At for custom checks).
-        internal void Step(double start,double hit,string label,Vector2[] points,float radius=2.6f,string hint=null,double hold=0)
+        internal void Step(double start,double hit,string label,Vector2[] points,float radius=2.6f,string hint=null,double hold=0,string cue=null)
         {
             if (points==null || points.Length!=8 || start>=hit || radius<0)
                 throw new ArgumentException("无效走位节点 " + label);
@@ -36,7 +38,7 @@ namespace Simulant.Content.M12s
                 for (int slot=0;slot<8;slot++)
                     if (slot!=Self) v.Move(slot,targets[slot],Math.Max(start+.01,hit-.20),Math.Max(hit+.06,hold));
                 v.Guide(goal,Math.Max(1.25f,Math.Min(radius,2f)),hit-start);
-                if (!string.IsNullOrWhiteSpace(hint)) v.Say(hint);
+                if (!string.IsNullOrWhiteSpace(hint)) v.Hint(hint,cue);
             });
             if (radius>0)
                 At(hit,label,v =>
@@ -48,7 +50,7 @@ namespace Simulant.Content.M12s
         // 主时间轴给出到技能结算的秒数，SimActor 读条结束后另等 0.3 秒再播结算。
         internal void BossCast(double start,double seconds,uint action,string label,float heading=0)
             => At(start,label,v=>v.Cast(-1,action,(float)(seconds-.3),v.BossPosition,heading));
-        internal void Tell(double at,string message) => At(at,message,v=>v.Say(message));
+        internal void Tell(double at,string message) => At(at,message,v=>v.Hint(message));
     }
     internal sealed class M12Node
     {
@@ -71,6 +73,7 @@ namespace Simulant.Content.M12s
         internal virtual void Guide(Vector2 point,float radius,double seconds) => Ring(point,radius,seconds,true);
         internal abstract void Fail(string reason);
         internal abstract void Say(string message);
+        internal virtual void Hint(string instruction,string cue=null) => Say(instruction);
         internal abstract void Place(int actor, Vector2 point, float heading=0);
         internal abstract void Hide(int actor);
         internal abstract void Cast(int actor,uint action,float seconds,Vector2 point,float heading=0);

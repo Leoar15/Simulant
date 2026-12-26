@@ -35,7 +35,7 @@ namespace Simulant.Content.U6a.Presets
             if(!IsStage) for(int i=0;i<8;i++) Party[i].Pos=P5ThordanSequence.Position(i,0,new Vector2(0,-1),false);
             king.Engage();
             king.MoveGroup(0,false);
-            GameChat.SendEcho("［莫古力·伪典骑神］MT 拉北，ST 侧面，其他人站南侧，避开两次正面普攻。风枪读条后回场中。");
+            GuideEcho("［莫古力·伪典骑神］MT 拉北，ST 侧面，其他人站南侧，避开两次正面普攻。风枪读条后回场中。");
             var t=new SimTimeline();
             t.At(4.27,()=>_tailKing.Cast(0x6B86u,target:_tailKing,castTime:3.7f,executeOnFinish:false),"圣徒化读条");
             t.At(8.26,()=>_tailKing.ExecuteActionEffect(0x6B86u,_tailKing),"圣徒化");
@@ -81,7 +81,7 @@ namespace Simulant.Content.U6a.Presets
                 if(UseMoogleGuide){
                     int left=_tail.Side==1?_tail.ThunderA:_tail.ThunderB;
                     int right=_tail.Side==1?_tail.ThunderB:_tail.ThunderA;
-                    GameChat.SendEcho("［莫古力雷光链］面朝斧骑身后场外，"+Slots[_partyOrder[left]]+" 左，"+Slots[_partyOrder[right]]+" 右。");
+                    GuideEcho("［莫古力雷光链］面朝斧骑身后场外，"+Slots[_partyOrder[left]]+" 左，"+Slots[_partyOrder[right]]+" 右。");
                 }
                 foreach(int t in new[]{_tail.ThunderA,_tail.ThunderB}){
                     _tailDark.ExecuteActionEffect(0x6B8Fu,TailActor(t),0,new[]{TailActor(t)},1);
@@ -95,7 +95,7 @@ namespace Simulant.Content.U6a.Presets
             tl.At(7.05,()=>{
                 _tailKing.Pos=Center;var green=TailActor(_tail.Green);
                 green.ActorControl(ActorControlCategory.TargetIcon,0x14,green.Id);
-                GameChat.SendEcho("［一运后半］绿标去法骑身后场边引双龙；枪线与蓝点沿西侧展开，另外四人沿东侧。八人扇形后再动。"+
+                GuideEcho("［一运后半］绿标去法骑身后场边引双龙；枪线与蓝点沿西侧展开，另外四人沿东侧。八人扇形后再动。"+
                     (_partyOrder[_tail.Green]==PlayerSlot-1?"你是绿标。":""));
             },"绿标俯冲点名");
             tl.At(8.44,()=>{for(int t=0;t<8;t++)MoveBot(t,FromWarrior(_tail.Protean(t)),5,5.3);},"远离旋风并散开八向扇形");

@@ -142,7 +142,7 @@ namespace Simulant.Content.U6a.Presets
                 tl.At(0, () =>
                 {
                     MoveTeam(i => Center + new Vector2((i%2 == 0 ? -1 : 1)*(i<2 ? 12 : 8), i/2-1.5f), 8);
-                    GameChat.SendEcho("［双龙］MT、H1、D1、D3 打西侧邪龙，ST、H2、D2、D4 打东侧圣龙。双龙血差控制在 3% 以内。");
+                    GuideEcho("［双龙］MT、H1、D1、D3 打西侧邪龙，ST、H2、D2、D4 打东侧圣龙。双龙血差控制在 3% 以内。");
                 }, "双龙分组");
                 AddTankAttacks(tl, 8.47, 11.58, 24.82, 27.94);
                 AddBreaths(tl, 14.65, false);
@@ -204,7 +204,7 @@ namespace Simulant.Content.U6a.Presets
             {
                 foreach (var dragon in new[] { _dark, _white })
                     dragon.Cast(0x6D21, target:dragon, castTime:24.7f, executeOnFinish:false);
-                GameChat.SendEcho("［绝命怒嚎］D1、D2 四传后再向南集合。准备击破双龙。");
+                GuideEcho("［绝命怒嚎］D1、D2 四传后再向南集合。准备击破双龙。");
             }, "绝命怒嚎读条");
             tl.At(165.35, () => MoveTeam(i => Center + new Vector2(i%4-1.5f, 11+i/4), 172), "四传后南侧集合");
             AddTransition(tl, 180, ContinueToP7);

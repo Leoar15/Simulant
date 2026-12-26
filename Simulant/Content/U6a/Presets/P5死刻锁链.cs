@@ -151,7 +151,7 @@ namespace Simulant.Content.U6a.Presets
                     DothPlan.Center + new Vector2((Array.IndexOf(line, t) - 1.5f) * 1.1f, UseMoogleGuide ? -1.4f : 1.4f);
                 if (DothPlan.Doomed(t)) Actor(t).SetStatus((ushort)2976, 10.57f, source: _knight);
             }
-            GameChat.SendEcho(UseMoogleGuide ? "［莫古力死刻］圆标在东西。死宣方左下、三角右下，无死宣三角左上、方右上。叉标按原横排左北右南。" :
+            GuideEcho(UseMoogleGuide ? "［莫古力死刻］圆标在东西。死宣方左下、三角右下，无死宣三角左上、方右上。叉标按原横排左北右南。" :
                 "［死刻］地图北固定。死宣已在场心旁对准白圈，保持位置等击退。无死宣的方、三角找同标记正对面，两个叉依原队列左北右南。");
             StartTail();
         }
@@ -203,7 +203,7 @@ namespace Simulant.Content.U6a.Presets
                 Actor(t).ActorControl(ActorControlCategory.TargetIcon, DothPlan.Icon(t,_mirror), Actor(t).Id);
                 MoveBot(t, FinalSpot(t,3.3f), 3.3, 5.4);
             }
-            if (ShowDirection == 0) return;
+            if (ShowDirection == 0 || EntityManager.BlindPractice) return;
             int mine = Array.IndexOf(_slots, PlayerSlot - 1);
             GameChat.SendEcho("［死刻］" + (DothPlan.Doomed(mine) ? "你有死宣。 " : "你无死宣。 ") +
                 "本次负责" + (UseMoogleGuide ? MoogleCompass : Compass)[mine] + "方（相对北）；靠场心对准落点。");

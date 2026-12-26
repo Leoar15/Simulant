@@ -143,7 +143,7 @@ namespace Simulant.Content.U6a.Presets
         private void PrepareFour()
         {
             if (UseMoogleGuide)
-                Speak("［莫古力］西北 MT/D3，东北 ST/D4，西南 H1/D1，东南 H2/D2。坦近贴塔内缘，面向场中看左、右、对角补位。奶远站数字标引枪。MT 本体、ST 分身接线。");
+                Guide("［莫古力］西北 MT/D3，东北 ST/D4，西南 H1/D1，东南 H2/D2。坦近贴塔内缘，面向场中看左、右、对角补位。奶远站数字标引枪。MT 本体、ST 分身接线。");
         }
         private void StartLance(bool south)
         {
@@ -248,7 +248,7 @@ namespace Simulant.Content.U6a.Presets
         private void AimLines()
         {
             var pos=Party.Select(p=>p.JudgementPosition).ToArray();
-            if (UseMoogleGuide) Speak("武神枪锁向。D3 去 D、D4 去 B，治疗和近战去 C。双坦在本体和分身脚下接线。");
+            if (UseMoogleGuide) Guide("武神枪锁向。D3 去 D、D4 去 B，治疗和近战去 C。双坦在本体和分身脚下接线。");
             for(int i=0;i<4;i++)
             {
                 if(i==_quiet) continue;

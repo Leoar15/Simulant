@@ -496,7 +496,8 @@ namespace Simulant.UI
             }
 
             private static string MovementLabel(DsrRound round)
-                => round.MovementMode == AiMovementMode.Independent ? "自主判断（等房主先动）" :
+                => round.MovementMode == AiMovementMode.Blind ? "盲练模式" :
+                    round.MovementMode == AiMovementMode.Independent ? "自主判断（等房主先动）" :
                     round.MovementMode == AiMovementMode.Realistic ? "实战模式" : "教学模式";
 
             private void WatchRound()

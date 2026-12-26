@@ -195,22 +195,20 @@ namespace Simulant.Simulation.Runtime
                     _logic.Scheduler = _scheduler;
                     Interlocked.Exchange(ref _cleanupRequired, 1);
                     // 行为来自插件全局配置；每次模拟取独立快照，不受窗口编辑或预设切换影响。
-                    _entityManager.PlayerBehavior = _host.Configuration.SimulatedParty.Copy();
+                    var behavior = _host.Configuration.SimulatedParty;
                     _entityManager.MovementSeed = RandomSeed;
                     _entityManager.MovementHostSlot = LinkedRound?.HostSlot ?? 0;
                     _entityManager.SelfJudgementAdvance = _host.Configuration.SimLatency;
                     if (LinkedRound != null)
                     {
                         _entityManager.SelfJudgementAdvance = 0;
-                        _entityManager.PlayerBehavior = new SimActorBehaviorOptions
+                        behavior = new SimActorBehaviorOptions
                         {
                             AttackTarget = false, IdleRadius = 0, RouteAngleDegrees = 0, DelayArrival = false,
                             MovementMode = LinkedRound.MovementMode
                         };
                     }
-                    // 原延迟到达仅用于教学，其他模式统一在走位控制器中计算起跑时机。
-                    if (_entityManager.PlayerBehavior.MovementMode != AiMovementMode.Teaching)
-                        _entityManager.PlayerBehavior.DelayArrival = false;
+                    _entityManager.ConfigurePartyBehavior(behavior);
                     _logic.Prepare();
 
                     _initialMapEffects = _preset.GetInitialMapEffects(OptionsSnapshot);

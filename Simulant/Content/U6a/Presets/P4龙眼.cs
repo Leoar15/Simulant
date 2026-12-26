@@ -89,7 +89,7 @@ namespace Simulant.Content.U6a.Presets
             Party[_marked].ActorControl(ActorControlCategory.TargetIcon,286,Party[_marked].Id);
             _alphinaud.ActorControl(ActorControlCategory.TargetIcon,287,_alphinaud.Id);
             for(int i=0;i<8;i++){Party[i].Pos=P4EyePlan.Center+new Vector2(i%4-1.5f,i/4);Move(i,P4EyePlan.Ally,2.7);}
-            Say(UseMoogleGuide ? "莫古力 KK 式，先在阿尔菲诺处集合。西黄 D1/D2、东黄 D3/D4。西北 MT、东北 ST、西南 H1、东南 H2 各接一颗蓝球。" :
+            if (!EntityManager.BlindPractice) Say(UseMoogleGuide ? "莫古力 KK 式，先在阿尔菲诺处集合。西黄 D1/D2、东黄 D3/D4。西北 MT、东北 ST、西南 H1、东南 H2 各接一颗蓝球。" :
                 "南侧阿尔菲诺处集合取得双增益。黄球西侧 MT/H1、东侧 ST/H2；蓝球西北 D1、西南 D3、东南 D4、东北 D2。");
             var t=new SimTimeline();
             t.At(3,Souls,"双增益");t.At(10.244,()=>_estinien.ExecuteActionEffect(0x68BAu,_estinien,0,Party,8),"苦闷怒嚎");
@@ -97,7 +97,7 @@ namespace Simulant.Content.U6a.Presets
             t.At(P4EyePlan.Bind,BindParty,"邪龙爪牙");
             t.At(P4EyePlan.Spawn,()=>{_orbsLive=true;for(int i=0;i<6;i++){_orbs[i].ActorSetPos(new Vector3(Orb(i),0),0);_orbs[i].Entity.Scale=_scale[i]=0.5f;}},"两金四蓝出现");
             t.At(P4EyePlan.Spawn+P4EyePlan.YellowRipe,StartGold,"黄金之珠成熟");
-            t.At(P4EyePlan.Spawn+P4EyePlan.BlueRipe,()=>{_blueOpen=true;for(int i=4;i<8;i++)OrbPosition(OrbPlayer(i));Say(UseMoogleGuide?"蓝球已成熟，坦奶带红线各碰自己的球。":"苍穹之珠已成熟，DPS 带红线分别碰自己的球。");},"苍穹之珠成熟");
+            t.At(P4EyePlan.Spawn+P4EyePlan.BlueRipe,()=>{_blueOpen=true;for(int i=4;i<8;i++)OrbPosition(OrbPlayer(i));Say(EntityManager.BlindPractice?"苍穹之珠已成熟。":UseMoogleGuide?"蓝球已成熟，坦奶带红线各碰自己的球。":"苍穹之珠已成熟，DPS 带红线分别碰自己的球。");},"苍穹之珠成熟");
             t.At(P4EyePlan.Spawn+P4EyePlan.YellowBurst,()=>Expire(true),"黄球最晚处理");
             t.At(P4EyePlan.Spawn+P4EyePlan.BlueBurst,()=>Expire(false),"蓝球最晚处理");
             t.At(41.676,()=>{foreach(var e in _eyes)e.Cast(0x68C3u,target:e,castTime:3,executeOnFinish:false);},"幻象冲读条");
@@ -160,8 +160,8 @@ namespace Simulant.Content.U6a.Presets
         {
             _stage=1;foreach(var e in _eyes)e.ExecuteActionEffect(0x68BEu,e);
             for(int i=0;i<8;i++){Color(i,false);OrbPosition(i);}
-            Say(UseMoogleGuide?"初始配色：DPS 红、坦奶蓝。颜色不对去场中交换。":"初始配色：T/H 红、DPS 蓝；颜色不对的在场心接触对调。");
-            if(ShowHints!=0)Say(_state.Red[Self]==(OrbRole(Self)<4)?"你的初始颜色正确，去本组球旁等待。":"你的初始颜色不对，去场心与另一位异色队友换线。");
+            if (!EntityManager.BlindPractice) Say(UseMoogleGuide?"初始配色：DPS 红、坦奶蓝。颜色不对去场中交换。":"初始配色：T/H 红、DPS 蓝；颜色不对的在场心接触对调。");
+            if(ShowHints!=0 && !EntityManager.BlindPractice)Say(_state.Red[Self]==(OrbRole(Self)<4)?"你的初始颜色正确，去本组球旁等待。":"你的初始颜色不对，去场心与另一位异色队友换线。");
         }
         private void Color(int slot,bool swap)
         {
@@ -186,7 +186,7 @@ namespace Simulant.Content.U6a.Presets
             var bad=Enumerable.Range(0,8).Where(i=>_state.Red[i]!=(OrbRole(i)<4)).ToArray();
             if(bad.Length>0)Fail("初始换线",string.Join("、",bad.Select(i=>Roles[i]))+"未换到本轮颜色。",bad);
             _stage=2;for(int i=0;i<8;i++)OrbPosition(i);
-            Say(UseMoogleGuide?"黄球成熟，D1/D2 西侧，D3/D4 东侧，两人一起碰黄。":"黄金之珠已成熟，T/H 带红线两人一组碰黄。");
+            Say(EntityManager.BlindPractice?"黄金之珠已成熟。":UseMoogleGuide?"黄球成熟，D1/D2 西侧，D3/D4 东侧，两人一起碰黄。":"黄金之珠已成熟，T/H 带红线两人一组碰黄。");
         }
         private void Tick()
         {
@@ -265,7 +265,7 @@ namespace Simulant.Content.U6a.Presets
         {
             if(_stage==2&&_popped[0]&&_popped[1]){
                 _stage=3;for(int i=0;i<8;i++)OrbPosition(i);
-                Say(UseMoogleGuide?"碰黄后交换红线：西北 MT/D1，西南 H1/D2，东北 ST/D3，东南 H2/D4。":"碰黄后四对换线：MT/D1 西北，H1/D3 西南，H2/D4 东南，ST/D2 东北。接红再碰蓝。");
+                if (!EntityManager.BlindPractice) Say(UseMoogleGuide?"碰黄后交换红线：西北 MT/D1，西南 H1/D2，东北 ST/D3，东南 H2/D4。":"碰黄后四对换线：MT/D1 西北，H1/D3 西南，H2/D4 东南，ST/D2 东北。接红再碰蓝。");
             }
             if(_stage!=3||!_popped.All(p=>p))return;
             _orbsLive=false;_stage=4;
@@ -275,7 +275,7 @@ namespace Simulant.Content.U6a.Presets
                 _corner[i]=OrbRole(i)<4?-1:P4EyePlan.DiveCorner(i,UseMoogleGuide);
                 Move(i,_corner[i]<0?P4EyePlan.West:P4EyePlan.Spread(_corner[i]),6);
             }
-            Say(UseMoogleGuide?"蓝眼西北起顺时针 MT、ST、H1、H2。DPS 眼中集合，依次由 D1/D2、D3/D4、首轮两人接红。":"集合西侧蓝眼：蓝线在眼中心，四名红线在西眼斜角分散。");
+            if (!EntityManager.BlindPractice) Say(UseMoogleGuide?"蓝眼西北起顺时针 MT、ST、H1、H2。DPS 眼中集合，依次由 D1/D2、D3/D4、首轮两人接红。":"集合西侧蓝眼：蓝线在眼中心，四名红线在西眼斜角分散。");
         }
         private void Dive(int wave)
         {
@@ -309,7 +309,7 @@ namespace Simulant.Content.U6a.Presets
                 int old=_from[k],next=_to[k];
                 if(_corner[old]<0){Fail("幻象冲站位","红线未进入四角分工。",new[]{old});_corner[old]=P4EyePlan.DiveCorner(old,UseMoogleGuide);}
                 _swapped[k]=false;Move(next,P4EyePlan.Spread(_corner[old]),2.0);
-                if(ShowHints!=0&&(old==Self||next==Self))
+                if(ShowHints!=0 && !EntityManager.BlindPractice&&(old==Self||next==Self))
                     Say(next==Self?"你去西眼的"+Corners[_corner[old]]+"接 "+Roles[old]+" 的红线。":"原地等 "+Roles[next]+" 接线，变蓝后回眼中心。");
             }
         }

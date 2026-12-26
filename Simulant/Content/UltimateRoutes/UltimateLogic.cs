@@ -156,7 +156,7 @@ namespace Simulant.Content.UltimateRoutes
             _scope=null;
             _embedded=null;
             EntityManager.ClearStageMarkers();
-            if(_options.Guidance==2 && child==null)GameMarkers.PlaceWaymarks(_course.Waymarks);
+            if(!EntityManager.BlindPractice && _options.Guidance==2 && child==null)GameMarkers.PlaceWaymarks(_course.Waymarks);
             if(child==null)Say($"{_stages[index].Title} 结束。全队失误 {group} 次，本人 {personal} 次。");
             if(index<_end)
             {

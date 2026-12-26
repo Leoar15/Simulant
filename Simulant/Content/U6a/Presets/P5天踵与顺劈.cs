@@ -87,7 +87,7 @@ namespace Simulant.Content.U6a.Presets
         {
             _heelTarget=CurrentTank();
             _king.Cast(0x63C7u,target:Party[_heelTarget],castTime:3.7f,executeOnFinish:false);
-            GameChat.SendEcho("［天踵］已锁定"+(_heelTarget==0 ? " MT" : _heelTarget==1 ? " ST" : "非坦克")+"。另一坦挑衅接正面，原坦去侧面让开三次顺劈。");
+            _owner.GuideEcho("［天踵］已锁定"+(_heelTarget==0 ? " MT" : _heelTarget==1 ? " ST" : "非坦克")+"。另一坦挑衅接正面，原坦去侧面让开三次顺劈。","［天踵］已锁定"+(_heelTarget==0 ? " MT" : _heelTarget==1 ? " ST" : "非坦克")+"。");
         }
         private void ResolveHeel()
         {
@@ -107,7 +107,7 @@ namespace Simulant.Content.U6a.Presets
             tl.At(returnAt,Engage,"骑神回到场中");
             tl.At(quaga-5.99,()=>{
                 _king.Cast(0x63C6u,target:_king,castTime:5.7f,executeOnFinish:false);
-                GameChat.SendEcho(afterMeteors ? "［古代爆震］MT 北，ST 西，人群南侧集合。注意范围普攻和天踵。" :
+                _owner.GuideEcho(afterMeteors ? "［古代爆震］MT 北，ST 西，人群南侧集合。注意范围普攻和天踵。" :
                     "［古代爆震］等地火结束，人群留在斧骑侧，MT 去对面，ST 去侧面。注意范围普攻和天踵。");
             },"古代爆震读条");
             tl.At(returnAt+1.2,()=>MoveGroup(0,false),"双坦分开，人群背后集合");

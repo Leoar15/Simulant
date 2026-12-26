@@ -92,7 +92,7 @@ namespace Simulant.Content.U6a.Presets
                     {
                         _fight.Boss.FollowTopEnmity = EnmityFollowMode.Disabled;
                         _fight.Boss.FaceNetwork(Heading(North));
-                        GameChat.SendEcho("［莫古力·地火］以 A 为正面，贴后火边缘。一火后进后火中心，二火后去 C，三火后 MT 左出、ST 右出。");
+                        _fight.GuideEcho("［莫古力·地火］以 A 为正面，贴后火边缘。一火后进后火中心，二火后去 C，三火后 MT 左出、ST 右出。");
                     }
                     _fight.CastBoss(ActionId.百京核爆剑_读条, 5.7f, _front);
                     for (var i = 0; i < 3; i++)

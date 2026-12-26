@@ -55,8 +55,6 @@ namespace Simulant.Content.U6a.Presets
 
         public P6神圣之翼Logic(PluginHost host, SimPresetBase preset) : base(host, preset) { }
 
-        protected override void ClearDragonEffects() => P6WingCue.ClearHalves(this);
-        protected override bool HasDragonEffects => VfxManager.HasEffect(this);
         private static Vector2 HolyOrigin(bool left) => new Vector2(122, left ? 111 : 89);
 
         protected override void BuildTimeline(SimTimeline timeline)
@@ -119,16 +117,13 @@ namespace Simulant.Content.U6a.Presets
             float darkHeading = first ? (approach < 0 ? 0 : (float)Math.PI) : East;
             var name = first ? "圣翼一" : "圣翼二";
             var tankHint = near ? "双坦靠近圣龙" : "双坦远离圣龙";
-            var safeSide = left ? "北" : "南";
             timeline.At(start, () =>
             {
                 P6WingCue.ShowAt(_dark,darkPosition,darkHeading);
                 P6WingCue.ShowAt(_white,WhitePosition,-East);
                 _white.Cast(wingCast, target: _white, omenHeading: -East, castTime: 7.5f);
-                P6WingCue.ShowHalf(this, HolyOrigin(left), -East, 50, 8.3);
-                P6WingCue.Announce(this, $"圣龙{(left ? "左翼打南" : "右翼打北")}，{(near ? "低头" : "抬头")}　{tankHint}");
                 if (UseMoogleGuide)
-                    GameChat.SendEcho("［莫古力］MT 靠中线，ST 去外侧，人群与双坦远近相反。");
+                    GuideEcho("［莫古力］MT 靠中线，ST 去外侧，人群与双坦远近相反。");
                 var now = Scheduler.ElapsedSeconds;
                 for (int i = 0; i < Party.Count; i++)
                 {
@@ -142,20 +137,19 @@ namespace Simulant.Content.U6a.Presets
                 if (first)
                 {
                     _dark.Cast(darkCast,target:_dark,omenHeading:darkHeading,castTime:5f,executeOnFinish:false);
-                    P6WingCue.ShowHalf(this, darkPosition, darkHeading, 80, 5.1);
-                    var dive = darkSide < 0 ? "邪龙俯冲打西　躲东" : "邪龙俯冲打东　躲西";
-                    P6WingCue.Announce(this, dive + safeSide + "　" + tankHint);
                     return;
                 }
                 P6WingCue.CastWingTail(_dark,hotWing,true);
-                P6WingCue.CastLanes(_helpers, 1, hotWing, 6.2f);
-                var safeLane = hotWing ? "站中线偏" + safeSide : "站" + safeSide + "侧靠边";
-                P6WingCue.Announce(this, $"{P6WingCue.Attack(hotWing)}　{safeLane}　{tankHint}");
+                P6WingCue.PrepareLanes(_helpers, 1, hotWing, 6.2f);
             }, name + "邪龙读条");
             timeline.At(start + 8.3, () =>
             {
-                try { Resolve(name, first, left, near, darkSide, hotWing, darkCast); }
-                finally { P6WingCue.ClearHalves(this); }
+                Resolve(name, first, left, near, darkSide, hotWing, darkCast);
+                P6WingCue.FlashArea(this, HolyOrigin(left), -East, 50);
+                if (first) P6WingCue.FlashArea(this, darkPosition, darkHeading, 80);
+                else P6WingCue.FlashLanes(this, hotWing);
+                var attack = first ? (darkSide < 0 ? "邪龙俯冲打西" : "邪龙俯冲打东") : P6WingCue.Attack(hotWing);
+                P6WingCue.Announce(this, $"圣龙{(left ? "左翼打南" : "右翼打北")}　{attack}　{tankHint}");
             }, name + "结算");
             if (first)
             {

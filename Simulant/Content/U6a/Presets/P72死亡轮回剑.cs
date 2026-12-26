@@ -125,7 +125,7 @@ namespace Simulant.Content.U6a.Presets
                 timeline.At(0.94, () =>
                 {
                     if (_fight.UseMoogleGuide)
-                        GameChat.SendEcho("［莫古力·死亡轮回］按首领面向，左塔 H1/D1/D3，右塔 H2/D2/D4，后塔双坦。钢铁后向内挪一步。");
+                        _fight.GuideEcho("［莫古力·死亡轮回］按首领面向，左塔 H1/D1/D3，右塔 H2/D2/D4，后塔双坦。钢铁后向内挪一步。");
                     for (var i = 0; i < centers.Length; i++)
                     {
                         var direction = Vector2.Normalize(centers[i] - Center);

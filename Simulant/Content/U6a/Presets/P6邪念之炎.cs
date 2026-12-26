@@ -135,18 +135,17 @@ namespace Simulant.Content.U6a.Presets
                 if (UseMoogleGuide)
                 {
                     _marks.Apply(EntityManager, _order);
-                    GameChat.SendEcho(P6MoogleMarks.Hint(index, _startZ));
+                    GuideEcho(P6MoogleMarks.Hint(index, _startZ));
                     return;
                 }
                 var role = index < 4 ? $"分散（西侧从西向东第 {index + 1} 点）" :
                     $"{(index < 6 ? "分摊点名" : "协助分摊")}（东侧{(index % 2 == 0 ? "靠中" : "靠边")}组）";
-                GameChat.SendEcho("［邪念之炎］本轮分工：" + role);
+                GuideEcho("［邪念之炎］本轮分工：" + role);
             }, "分配四散两摊");
             t.At(3, () =>
             {
                 P6WingCue.CastWingTail(_dark,_wing,true);
-                P6WingCue.CastLanes(_helpers, 0, _wing, 6.5f);
-                P6WingCue.Announce(this, P6WingCue.Attack(_wing) + "　" + P6WingCue.Formation(_wing, _startZ));
+                P6WingCue.PrepareLanes(_helpers, 0, _wing, 6.5f);
                 var now = Scheduler.ElapsedSeconds;
                 for (int i = 0; i < 8; i++)
                     if (_order[i] != PlayerSlot - 1)
@@ -178,6 +177,8 @@ namespace Simulant.Content.U6a.Presets
                 var indices = unsafeSlots.Where(s => HitLane(pos[s], _wing) && (!_wing || (pos[s].Y < 100) == (i == 0)));
                 helper.ExecuteActionEffect(_wing ? 27948u : 27950u, helper, East, indices.Select(s => Party[s]), 8, 0, false);
             }
+            P6WingCue.FlashLanes(this, _wing);
+            P6WingCue.Announce(this, P6WingCue.Attack(_wing) + "　" + P6WingCue.Formation(_wing, _startZ));
         }
 
         // Evaluate circular groups against the same snapshot. Any unmarked partner may fill either stack.
