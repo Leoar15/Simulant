@@ -63,6 +63,7 @@ namespace Simulant.UI
             private readonly ButtonEx _join = Button("加入房间");
             private readonly ButtonEx _copy = Button("复制邀请");
             private readonly ButtonEx _start = Button("开始练习", ButtonTone.Start);
+            private readonly ButtonEx _retry;
             private readonly ButtonEx _test = Button("测试走位");
             private readonly ButtonEx _stop = Button("停止本轮");
             private readonly ButtonEx _leave = Button("离开房间", ButtonTone.Danger);
@@ -76,6 +77,10 @@ namespace Simulant.UI
             private SimSession _attempt;
             private IPAddress _local;
             private bool _owner, _connecting, _closed, _ending, _probe;
+            private int _checkpoint;
+            private int? _pendingStart;
+            private bool CanBegin => _wire != null && _owner && _round == null && !_pendingStart.HasValue &&
+                !_ui._preparingStart && _ui._session?.HasPendingCleanup != true && _wire.Mask != (1 << _settings.Slot);
             private int _world;
             private GameConnection _connection;
             private string _failure;
@@ -117,7 +122,13 @@ namespace Simulant.UI
                 }
                 body.Controls.Add(Row(0, _roles), 0, 6);
                 body.Controls.Add(_status, 0, 7);
-                body.Controls.Add(Row(0, _test, _start, _stop, _leave), 0, 8);
+                if (_ui._preset is 骑神至龙威连练)
+                {
+                    _retry = Button("重试当前段", ButtonTone.Repeat);
+                    _retry.Click += (s, e) => BeginRound(retry: true);
+                    body.Controls.Add(Row(0, _test, _retry, _start, _stop, _leave), 0, 8);
+                }
+                else body.Controls.Add(Row(0, _test, _start, _stop, _leave), 0, 8);
                 _note.Font = WorkbenchTheme.SmallFont;
                 body.Controls.Add(_note, 0, 9);
                 var foot = Line(WorkbenchTheme.Yellow, _ui._preset is DsrSupportPreset ? "减奶由房主判定，真人自行释放，空位由 AI 补齐。" : "仅同步走位和朝向。P7 以正北为基准。关闭窗口会离房。");
@@ -134,8 +145,8 @@ namespace Simulant.UI
                     try { Clipboard.SetText(_invitation.Text); Status("邀请已复制，请仅私发给队友。"); }
                     catch (Exception) { _invitation.SelectAll(); _invitation.Focus(); Status("请手动复制邀请。"); }
                 };
-                _start.Click += (s, e) => _wire?.Begin();
-                _test.Click += (s, e) => _wire?.BeginProbe();
+                _start.Click += (s, e) => BeginRound();
+                _test.Click += (s, e) => BeginRound(probe: true);
                 _stop.Click += (s, e) => CancelRound("已停止本轮。");
                 _leave.Click += (s, e) => DisconnectRoom("已离开房间。");
                 _poll.Tick += (s, e) => Pump();
@@ -216,11 +227,16 @@ namespace Simulant.UI
                 _refresh.Enabled = !ActiveRoom;
                 _copy.Enabled = online && _owner;
                 _invitation.ReadOnly = ActiveRoom;
-                _start.Enabled = online && _owner && idle && _wire.Mask != (1 << _settings.Slot);
+                _start.Enabled = CanBegin;
                 _test.Enabled = _start.Enabled;
                 _stop.Enabled = online && !idle && !_ending;
                 _leave.Enabled = online;
-                _note.Text = _ui._preset is 全程减伤奶轴 ?
+                if (_retry != null)
+                {
+                    _retry.Enabled = CanBegin && _checkpoint != 0;
+                    _start.Text = _checkpoint == 0 ? "从 P2 开始" : "从 P2 重开";
+                }
+                _note.Text = _retry != null && online ? ChallengeNote() : _ui._preset is 全程减伤奶轴 ?
                     "房主选择全阶段表、起始阶段和冷却模式，队员只需选对位置及职业。\r\n转场时请保持连接，全员就绪后自动继续到 P7。关闭窗口会离房。" :
                     _ui._preset is DsrSupportPreset ? "房主选择 Excel、阵容和最低覆盖人数。队员无需导表，职业须与位置匹配。\r\n全员使用相同版本、阶段和场景选项，由房主开始练习。" : online
                     ? "入房后由房主开始。随时可以停止本轮。更换职能、预设或攻略前请先离房。\r\n本机红叉按本机判定，房间显示房主统计。"
@@ -235,6 +251,26 @@ namespace Simulant.UI
                     label.ForeColor = self ? WorkbenchTheme.Canvas : human ? WorkbenchTheme.Text : WorkbenchTheme.Muted;
                     label.Text = DsrSettings.Role(i) + "\r\n" + (self ? "本人" : human ? "真人" : "AI");
                 }
+            }
+
+            private string ChallengeNote()
+            {
+                if (_round == null && _ui._session?.HasPendingCleanup == true)
+                    return "上一轮尚未清理完毕。请在模拟主窗口点击「停止」重试清理，房间断点会保留。";
+                if (!_owner) return "起点由房主选择，全员自动同步。停止本轮后留在房间等待房主重开。\r\n每轮重新抽取机制分工，失误次数重新统计。";
+                if (_round == null && _checkpoint != 0)
+                    return $"房间断点   ·   {DsrRoutePlan.ChallengeName(_checkpoint)}　　可重试当前段或从 P2 重开。\r\n重开后重新抽取机制分工，失误次数重新统计。通关或离房清除断点。";
+                return "首次从 P2 开始。点「停止本轮」后，可重试当前段或从 P2 重开。\r\n断点按全员同步进度保存，通关或离房后清除。";
+            }
+
+            private void BeginRound(bool probe = false, bool retry = false)
+            {
+                if (!CanBegin || (retry && (_retry == null || _checkpoint == 0))) return;
+                // 公网请求到 PREPARE 之间锁定起点，防止连点发起两轮或改写本轮选择。
+                _pendingStart = retry ? _checkpoint : DsrRoutePlan.Opening;
+                if (probe) _wire.BeginProbe();
+                else _wire.Begin();
+                Draw();
             }
 
             internal void RefreshSummary()
@@ -370,7 +406,7 @@ namespace Simulant.UI
                     while (_wire.TryRead(out string message))
                     {
                         var part = message.Split(new[] { ' ' }, 3);
-                        if (part[0] == "INFO") { Status(message.Substring(5), true); continue; }
+                        if (part[0] == "INFO") { _pendingStart = null; Status(message.Substring(5), true); continue; }
                         int number = int.Parse(part[1]);
                         if (part[0] == "PREPARE")
                         {
@@ -378,13 +414,15 @@ namespace Simulant.UI
                             if (_round != null) throw new InvalidOperationException("上一轮尚未结束。");
                             _round = new DsrRound(_wire, number, _settings.Slot, int.Parse(fields[1]));
                             int seed = int.Parse(fields[0]);
+                            int? start = _retry != null ? _pendingStart ?? DsrRoutePlan.Opening : (int?)null;
+                            _pendingStart = null;
                             _probe = seed == 0;
                             if (_probe)
                             {
                                 Status("测试走位中，正在互发模拟坐标…");
                                 _wire.Ready(number);
                             }
-                            else _ = Prepare(_round, seed);
+                            else _ = Prepare(_round, seed, start);
                         }
                         else if (_round?.Number == number)
                         {
@@ -394,6 +432,8 @@ namespace Simulant.UI
                             {
                                 string reason = _failure ?? part[2];
                                 bool failed = _failure != null;
+                                if (_retry != null && _owner)
+                                    _checkpoint = _round.ChallengeCheckpoint(_checkpoint);
                                 ReleaseAttempt();
                                 Status(reason, failed);
                             }
@@ -405,7 +445,7 @@ namespace Simulant.UI
                 catch (Exception ex) { DisconnectRoom(ex.GetBaseException().Message, true); }
             }
 
-            private async Task Prepare(DsrRound round, int seed)
+            private async Task Prepare(DsrRound round, int seed, int? start)
             {
                 try
                 {
@@ -414,7 +454,7 @@ namespace Simulant.UI
                     if (GameMain.Instance.ThrowIfNull().CurrentTerritoryTypeId.Get() != 968)
                         throw new InvalidOperationException("请加载区域 968。");
                     await round.SyncMovementMode(_ui._host.Configuration.SimulatedParty.MovementMode,
-                        () => !_closed && round == _round && !_ending);
+                        () => !_closed && round == _round && !_ending, start);
                     if (_closed || round != _round || _ending) return;
                     CheckEnvironment();
                     CheckSettings();
@@ -444,7 +484,8 @@ namespace Simulant.UI
                     }
                     int version;
                     Task<bool> prepared;
-                    Status("第 " + round.Number + " 轮   ·   " + MovementLabel(round) + "   ·   等待全员就绪…");
+                    string opening = round.ChallengeStart.HasValue ? DsrRoutePlan.ChallengeName(round.ChallengeStart.Value) + "   ·   " : "";
+                    Status("第 " + round.Number + " 轮   ·   " + opening + MovementLabel(round) + "   ·   等待全员就绪…");
                     lock (_ui._sessionGate)
                     {
                         _ui.StopCurrentSession();
@@ -469,8 +510,10 @@ namespace Simulant.UI
                             snapshot = support.CreateSnapshot(sheet);
                             SupportPlan.Publish(round, sheet);
                         }
+                        else if (preset is 骑神至龙威连练 challenge)
+                            snapshot = challenge.CaptureLinked(round.ChallengeStart.Value);
                         else snapshot = preset.CaptureOptions(_ui._host);
-                        prepared = _ui.PrepareNextStart(preset.GetInitialPhase(snapshot), false, version);
+                        prepared = _ui.PrepareNextStart(preset.GetInitialPhase(snapshot), round.ChallengeStart.HasValue, version);
                     }
                     bool ready = await prepared;
                     if (round != _round || _closed || _ending) return;
@@ -565,6 +608,8 @@ namespace Simulant.UI
                 _poll.Stop();
                 var wire = _wire;
                 _wire = null;
+                _pendingStart = null;
+                _checkpoint = 0;
                 wire?.Dispose();
                 ReleaseAttempt();
                 if (!_closed)

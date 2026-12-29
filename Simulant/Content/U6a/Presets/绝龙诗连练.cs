@@ -49,7 +49,7 @@ namespace Simulant.Content.U6a.Presets
     {
         public override PhaseData Phase => U6a.P2;
         public override string Name => "绝龙诗 P2–P7 连续挑战";
-        public override string Description => "从骑神开场练到龙威骑神狂暴，无需减伤表。九段共用小队，段间准备五秒，失误标叉继续。单人点「重复上场」可从当前段重练。联机每轮从 P2 开始，同步走位和朝向，技能与转火由本机判定。";
+        public override string Description => "从骑神开场练到龙威骑神狂暴，无需减伤表。九段共用小队，段间准备五秒，失误标叉继续。单人点「重复上场」可从当前段重练。联机停止本轮后，房主可在原房间重试当前段或从 P2 重开。同步走位和朝向，技能与转火由本机判定。";
         protected override string MoogleDescription => Description;
         public 骑神至龙威连练()
         {
@@ -62,6 +62,8 @@ namespace Simulant.Content.U6a.Presets
         }
         internal override object CaptureOptions(PluginHost host) =>
             new DsrRouteProgress(Read("PlayerSlot"), Read("RetryMode"), Read("Scenery"));
+        internal DsrRouteProgress CaptureLinked(int chapter) =>
+            new DsrRouteProgress(Read("PlayerSlot"), 1, Read("Scenery"), linkedChapter: chapter);
     }
 
     // Fixed-phase routes reuse the shared party, chapter barrier and score accumulator.
@@ -125,6 +127,15 @@ namespace Simulant.Content.U6a.Presets
         // Full routes append P7 after the combined P6 chapter. Keep legacy chapter indices
         // (including the three alternate P6 drills) unchanged.
         internal static int Final => Entries.Length;
+        internal static int Opening => First(2);
+        // 联机只允许九个实际转场点。旧路线的门神和两个双龙分段不能作为起点。
+        private static readonly Dictionary<int,string> ChallengeChapters = new Dictionary<int,string> {
+            [Opening]="P2 雷枪", [Last(2)]="P2 圣杖", [First(3)]="P3 尼德霍格",
+            [First(4)]="P4 龙眼", [Last(4)]="P4 回溯救援",
+            [First(5)]="P5 旋风冲", [Last(5)]="P5 死刻", [First(6)]="P6 双龙", [Final]="P7 龙威骑神"
+        };
+        internal static string ChallengeName(int index) =>
+            ChallengeChapters.TryGetValue(index, out var name) ? name : null;
         internal static int PhaseOf(int index) => index==Final?7:Entries[index].Phase;
         internal static int First(int phase) => Array.FindIndex(Entries,e=>e.Phase==phase);
         internal static int Last(int phase) => Array.FindLastIndex(Entries,e=>e.Phase==phase);
@@ -168,9 +179,16 @@ namespace Simulant.Content.U6a.Presets
         private bool _completed;
 
         // 普通连练与减奶共用完整双龙和最终阶段，不创建减奶计划。
-        internal DsrRouteProgress(int slot,int retry,int scenery) : this(slot,2,0,retry,scenery,true)
+        internal DsrRouteProgress(int slot,int retry,int scenery,int? linkedChapter=null) : this(slot,2,0,retry,scenery,true)
         {
             Last=DsrRoutePlan.Final;
+            if (linkedChapter.HasValue)
+            {
+                if (DsrRoutePlan.ChallengeName(linkedChapter.Value) == null)
+                    throw new ArgumentOutOfRangeException(nameof(linkedChapter));
+                _checkpoint=First=linkedChapter.Value;
+                Phase=DsrRoutePlan.PhaseOf(First);
+            }
         }
 
         // 仅用于同一预设、同一区域中手动重复的单人练习。保留已完成段的统计，
@@ -385,7 +403,9 @@ namespace Simulant.Content.U6a.Presets
                 child.LoadOptionsFrom(preset.Options);
                 string progress=_progress.ThroughP7
                     ? $"P{phase} / P7" : $"第 {index-_progress.First+1}/{_progress.Last-_progress.First+1} 项";
-                GameChat.SendEcho($"［绝龙诗连练 P{_progress.Phase} 起／第 {Session.AttemptNumber} 次］{progress}　{name}");
+                string attempt = Session.LinkedRound?.ChallengeStart != null
+                    ? $"联机第 {Session.LinkedRound.Number} 轮" : $"第 {Session.AttemptNumber} 次";
+                GameChat.SendEcho($"［绝龙诗连练 P{_progress.Phase} 起／{attempt}］{progress}　{name}");
                 child.Start();
             },"准备"+name,false,scope);
         }

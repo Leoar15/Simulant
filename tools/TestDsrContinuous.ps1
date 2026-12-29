@@ -14,13 +14,16 @@ $p7=$a.GetType($ns+'P7ExerciseLogic',$true)
 $indices=1,2,3,4,5,6,7,8,11
 $phases=2,2,3,4,4,5,5,6,7
 function Assert-Route($ok,[string]$message){if(!$ok){throw $message}}
-function New-Route([int]$seat,[int]$retry,[int]$scenery){
+function New-Route([int]$seat,[int]$retry,[int]$scenery,[int]$linkedChapter){
     $preset=[Activator]::CreateInstance($presetType)
     $values=@{PlayerSlot=$seat;RetryMode=$retry;Scenery=$scenery}
     foreach($opt in $preset.Options){
         if($values.ContainsKey($opt.PropertyName)){
             $null=$opt.GetType().GetMethod('RestoreValue',$flags).Invoke($opt,[object[]]@([string]$values[$opt.PropertyName]))
         }
+    }
+    if($PSBoundParameters.ContainsKey('linkedChapter')){
+        return $presetType.GetMethod('CaptureLinked',$flags).Invoke($preset,[object[]]@($linkedChapter))
     }
     $presetType.GetMethod('CaptureOptions',$flags).Invoke($preset,[object[]]@(,$null))
 }
@@ -45,6 +48,20 @@ foreach($seat in 1..8){
         $index=Get-Start $state
         foreach($i in 0..8){
             Assert-Route ($index -eq $indices[$i]) "Wrong section $index"
+            # Room restarts use the host chapter even when the local solo option says P2.
+            $linked=New-Route $seat $retry $scene $index
+            $initial=$presetType.GetMethod('GetInitialPhase',$flags).Invoke($parent,[object[]]@($linked))
+            Assert-Route ((Get-Start $linked) -eq $index -and $progress.GetField('First',$flags).GetValue($linked) -eq $index) 'Lost host checkpoint'
+            Assert-Route ($initial -eq $catalog.GetField("P$($phases[$i])",$flags).GetValue($null) -and
+                $progress.GetField('Phase',$flags).GetValue($linked) -eq $phases[$i]) 'Wrong room spawn or stage'
+            Assert-Route ($progress.GetField('Slot',$flags).GetValue($linked) -eq $seat -and
+                $progress.GetField('Scenery',$flags).GetValue($linked) -eq $scene) 'Room restart lost slot or scenery'
+            $remaining=$index
+            foreach($expectedChapter in $indices[$i..8]){
+                Assert-Route ($remaining -eq $expectedChapter) "Incorrect room sequence after $index"
+                $remaining=$progress.GetMethod('Finish',$flags).Invoke($linked,[object[]]@($remaining))
+            }
+            Assert-Route ($remaining -eq -1) 'Room retry did not finish at P7'
             $expected=if($retry){1}else{$index}
             Assert-Route ((Get-Start $state) -eq $expected) "Automatic restart $index"
             $copy=New-Route $seat $retry $scene
@@ -92,6 +109,13 @@ foreach($seat in 1..8){
     }
   }
 }
+foreach($invalid in -1,0,9,10,12,255){
+    $denied=$false
+    try{$null=New-Route 3 0 0 $invalid}
+    catch{$denied=$_.Exception.GetBaseException() -is [ArgumentOutOfRangeException]}
+    Assert-Route $denied "Invalid room checkpoint accepted: $invalid"
+}
+"PASS $count linked starts: host override, exact opening phase, seat, scenery, remaining chapters and invalid checkpoints."
 $seen=[Collections.Generic.List[int]]::new()
 $restore=[Func[uint32,uint16,bool]]{param($slot,$mask)
     if($mask -ne 4){throw 'Invalid P7 effect'}

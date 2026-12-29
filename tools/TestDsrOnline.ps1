@@ -148,16 +148,18 @@ if([Enum]::GetName($modeType,3) -cne 'Blind'){throw 'Missing blind mode or incor
 $modeCount=[Enum]::GetValues($modeType).Length
 $syncMode=$round.GetMethod('SyncMovementMode',$ins)
 $active=[Delegate]::CreateDelegate([Func[bool]],[Environment].GetProperty('Is64BitProcess').GetGetMethod())
-function Assert-RoomMovementMode($peersInRound,[int]$ownerSlot,[int]$selected){
+function Assert-RoomMovementMode($peersInRound,[int]$ownerSlot,[int]$selected,$challengeStart=$null){
     # Start the receivers first. Local guest preferences intentionally differ from the host.
     $tasks=@()
+    $guestStart=$null
+    if($null -ne $challengeStart){$guestStart=1}
     foreach($controller in $peersInRound){
         if($round.GetProperty('Owner',$ins).GetValue($controller)){continue}
         $guestMode=[Enum]::ToObject($modeType,[int](($selected+1)%$modeCount))
-        $tasks+=$syncMode.Invoke($controller,[object[]]@($guestMode,$active))
+        $tasks+=$syncMode.Invoke($controller,[object[]]@($guestMode,$active,$guestStart))
     }
     $chosen=[Enum]::ToObject($modeType,$selected)
-    $tasks+=$syncMode.Invoke($peersInRound[0],[object[]]@($chosen,$active))
+    $tasks+=$syncMode.Invoke($peersInRound[0],[object[]]@($chosen,$active,$challengeStart))
     $watch=[Diagnostics.Stopwatch]::StartNew()
     foreach($task in $tasks){
         while(!$task.IsCompleted){
@@ -172,7 +174,22 @@ function Assert-RoomMovementMode($peersInRound,[int]$ownerSlot,[int]$selected){
            $round.GetProperty('HostSlot',$ins).GetValue($controller) -ne $ownerSlot){
             throw 'Room AI movement mode or host slot disagrees'
         }
+        if($round.GetProperty('ChallengeStart',$ins).GetValue($controller) -ne $challengeStart){
+            throw "Challenge start differs from host selection ($challengeStart)"
+        }
     }
+}
+function Start-DsrRound($members,$controllers,[int]$number){
+    foreach($peer in $members){$room.GetMethod('Ready',$ins).Invoke($peer,[object[]]@($number))}
+    for($i=0;$i -lt $members.Count;$i++){
+        $null=Read-DsrEvent $members[$i] "GO $number"
+        $round.GetField('Go',$ins).SetValue($controllers[$i],$true)
+    }
+}
+function Read-DsrCheckpoint($controller,[int]$previous,[int]$expected){
+    $checkpoint=$round.GetMethod('ChallengeCheckpoint',$ins).Invoke($controller,[object[]]@($previous))
+    if($checkpoint -ne $expected){throw "Expected checkpoint $expected after $previous, got $checkpoint"}
+    return $checkpoint
 }
 $addr=[Net.IPAddress]::Loopback
 if(!$plainKey){throw 'Missing P2-P7 movement preset'}
@@ -207,12 +224,8 @@ foreach ($n in 2,8) {
             $null=Read-DsrEvent $peer "PREPARE 1 0 $mask"
             $ctl=$round.GetConstructors($ins)[0].Invoke([object[]]@($peer,1,$slot,$mask))
             $controllers+=$ctl
-            $room.GetMethod('Ready',$ins).Invoke($peer,[object[]]@(1))
         }
-        foreach($slot in 1..$n){
-            $null=Read-DsrEvent $peers[$slot-1] "GO 1"
-            $round.GetField('Go',$ins).SetValue($controllers[$slot-1],$true)
-        }
+        Start-DsrRound $peers $controllers 1
         foreach($tick in 1..65) {
             foreach($ctl in $controllers) { $round.GetMethod('Probe',$ins).Invoke($ctl,$null) }
             Start-Sleep -Milliseconds 32
@@ -221,6 +234,7 @@ foreach ($n in 2,8) {
             $null=Read-DsrEvent $peers[$slot-1] "END 1 "
             if ($round.GetField('Seen',$ins).GetValue($controllers[$slot-1]) -ne $mask){throw 'Incomplete poses'}
         }
+        $null=Read-DsrCheckpoint $controllers[0] 7 7
         $supportPlan=$a.GetType('Simulant.Multiplayer.SupportPlan',$true)
         $sheet=$a.GetType('Simulant.Content.U6a.Presets.P2Sheet',$true)
         $job=$a.GetType('Simulant.Game.FFCS.Client.Game.Character.Job',$true)
@@ -291,8 +305,7 @@ foreach ($n in 2,8) {
                 $run.GetField('Link',$ins).SetValue($sim,$ctrl[$i])
                 $sims+=$sim
             }
-            foreach($peer in $peers){$room.GetMethod('Ready',$ins).Invoke($peer,[object[]]@($rn))}
-            foreach($peer in $peers){$null=Read-DsrEvent $peer "GO $rn"}
+            Start-DsrRound $peers $ctrl $rn
             $total=0
             foreach($part in $segments[$phase]){
                 foreach($sim in $sims){$run.GetMethod('BeginSegment',$ins).Invoke($sim,[object[]]@($part,$null))}
@@ -354,6 +367,7 @@ foreach ($n in 2,8) {
             $result=-join ([char[]]@(0x623f,0x4e3b,0x5224,0x5b9a))
             $room.GetMethod('Finish',$ins).Invoke($peers[0],[object[]]@($rn,$result))
             foreach($peer in $peers){$null=Read-DsrEvent $peer "END $rn "}
+            $null=Read-DsrCheckpoint $ctrl[0] 7 7
             if($Cloud){Start-Sleep -Milliseconds 500}
         }
         # Two more attempts on these same sockets. Deliver one workbook before GO,
@@ -390,8 +404,7 @@ foreach ($n in 2,8) {
                 $run.GetField('Course',$ins).SetValue($sim,$received)
                 $sims+=$sim
             }
-            foreach($peer in $peers){$room.GetMethod('Ready',$ins).Invoke($peer,[object[]]@($rn))}
-            foreach($peer in $peers){$null=Read-DsrEvent $peer "GO $rn"}
+            Start-DsrRound $peers $ctrl $rn
             $history=$run.GetField('history',$ins).GetValue($sims[0])
             $total=0;$barriers=0
             foreach($phase in $start..7){
@@ -446,32 +459,65 @@ foreach ($n in 2,8) {
             }
             $room.GetMethod('Finish',$ins).Invoke($peers[0],[object[]]@($rn,$result))
             foreach($peer in $peers){$null=Read-DsrEvent $peer "END $rn "}
+            $null=Read-DsrCheckpoint $ctrl[0] 7 7
             "PASS course: $n peers, P$start-P7, reset=$reset, $barriers transitions, one plan, one round, final barrier."
         }
         $scheduler.Dispose()
-        $room.GetMethod('Begin',$ins).Invoke($peers[0],$null)
-        foreach($peer in $peers){$null=Read-DsrEvent $peer 'PREPARE 11 '}
-        $ctrl=@(foreach($slot in 1..$n){$round.GetConstructors($ins)[0].Invoke([object[]]@($peers[$slot-1],11,$slot,$mask))})
-        Assert-RoomMovementMode $ctrl 1 3
-        foreach($peer in $peers){$room.GetMethod('Ready',$ins).Invoke($peer,[object[]]@(11))}
-        foreach($peer in $peers){$null=Read-DsrEvent $peer 'GO 11'}
-        foreach($chapter in 3,4,5,6,7,8,9,12,13){
-            foreach($peer in $peers){$room.GetMethod('ChapterReady',$ins).Invoke($peer,[object[]]@(11,$chapter))}
-            $watch=[Diagnostics.Stopwatch]::StartNew()
-            foreach($peer in $peers){
-                while($room.GetProperty('ReleasedChapter',$ins).GetValue($peer) -ne $chapter){
-                    if($watch.ElapsedMilliseconds -gt 6500){throw "Missing movement barrier $chapter"}
-                    Start-Sleep -Milliseconds 20
+        # Keep all sockets open. Only a released barrier may advance the host checkpoint.
+        $checkpoint=0
+        $rn=10
+        foreach($step in @(
+            @{Barriers=@(3,4,5,6,7,8,9,12,13);Expected=0}
+            @{Barriers=3..8;Pending=9;Expected=7}  # P5B, one player still finishing the chapter
+            @{CancelBeforeGo=$true;Expected=7}     # Failed P2 restart must not erase P5B
+            @{Resume=$true;Barriers=@(9,12);Expected=11}
+            @{Resume=$true;Expected=11}            # Enter P7 directly, then stop before completion
+            @{Expected=1}                          # Explicit P2 restart overrides P7 once GO arrives
+            @{Resume=$true;Barriers=@(3,4,5,6,7,8,9,12);Expected=11}
+            @{Resume=$true;Barriers=@(13);Expected=0}
+        )){
+            $rn++
+            $start=if($step.Resume){$checkpoint}else{1}
+            $room.GetMethod('Begin',$ins).Invoke($peers[0],$null)
+            $msg=Read-DsrEvent $peers[0] "PREPARE $rn "
+            foreach($i in 1..($n-1)){$null=Read-DsrEvent $peers[$i] $msg}
+            $ctrl=@(foreach($slot in 1..$n){$round.GetConstructors($ins)[0].Invoke([object[]]@($peers[$slot-1],$rn,$slot,$mask))})
+            Assert-RoomMovementMode $ctrl 1 ($rn%$modeCount) $start
+            if($step.CancelBeforeGo){
+                $room.GetMethod('Ready',$ins).Invoke($peers[0],[object[]]@($rn))
+            }else{
+                Start-DsrRound $peers $ctrl $rn
+            }
+            foreach($chapter in $step.Barriers){
+                foreach($peer in $peers){$room.GetMethod('ChapterReady',$ins).Invoke($peer,[object[]]@($rn,$chapter))}
+                $watch=[Diagnostics.Stopwatch]::StartNew()
+                foreach($peer in $peers){
+                    while($room.GetProperty('ReleasedChapter',$ins).GetValue($peer) -ne $chapter){
+                        if($watch.ElapsedMilliseconds -gt 6500){throw "Missing movement barrier $chapter"}
+                        Start-Sleep -Milliseconds 20
+                    }
                 }
             }
+            if($step.Pending){
+                foreach($i in 0..($n-2)){
+                    $room.GetMethod('ChapterReady',$ins).Invoke($peers[$i],[object[]]@($rn,$step.Pending))
+                }
+            }
+            if($step.Barriers -contains 13){
+                $room.GetMethod('Finish',$ins).Invoke($peers[0],[object[]]@($rn,$result))
+            }else{
+                $room.GetMethod('Abort',$ins).Invoke($peers[0],[object[]]@($rn))
+            }
+            foreach($peer in $peers){$null=Read-DsrEvent $peer "END $rn "}
+            $checkpoint=Read-DsrCheckpoint $ctrl[0] $checkpoint $step.Expected
+            if($rn -eq 11){"PASS P2-P7 movement: $n clients, one round, no workbook, eight transitions and final barrier."}
         }
-        $room.GetMethod('Finish',$ins).Invoke($peers[0],[object[]]@(11,$result))
-        foreach($peer in $peers){$null=Read-DsrEvent $peer 'END 11 '}
-        "PASS P2-P7 movement: $n clients, one round, no workbook, eight transitions and final barrier."
+        "PASS P2-P7 retries: $n clients, same room, partial barrier, cancelled preparation, P5B and P7 resume, P2 restart, clear."
+        $rn++
         $room.GetMethod('Begin',$ins).Invoke($peers[0],$null)
-        foreach($peer in $peers){$null=Read-DsrEvent $peer 'PREPARE 12 '}
+        foreach($peer in $peers){$null=Read-DsrEvent $peer "PREPARE $rn "}
         $peers[-1].Dispose()
-        foreach($i in 0..($n-2)){$null=Read-DsrEvent $peers[$i] 'END 12 '}
+        foreach($i in 0..($n-2)){$null=Read-DsrEvent $peers[$i] "END $rn "}
         "PASS actual DLL: $n peers, all AI movement modes, poses, chapter barrier, host finish, restart, disconnect."
     } finally {foreach($peer in $peers){$peer.Dispose()}}
 }

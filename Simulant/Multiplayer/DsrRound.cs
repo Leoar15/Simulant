@@ -96,6 +96,7 @@ namespace Simulant.Multiplayer
 
         internal bool Owner=>_wire.IsOwner;
         internal AiMovementMode MovementMode { get; private set; }
+        internal int? ChallengeStart { get; private set; }
         internal int HostSlot { get; private set; }
         internal byte[] Take()=>_wire.TakeSupport(Number);
         internal void Send(byte kind,byte[] payload)=>_wire.SendSupport(Number,kind,payload);
@@ -103,16 +104,22 @@ namespace Simulant.Multiplayer
 
         // 走位模式属于本轮房主设置。第一帧由房主通过准备通道发出，后续帧仍留给减奶表。
         // 0xFF 与表格分片编号不重叠。队员的本地设置只在单人或自己建房时生效。
-        internal async Task SyncMovementMode(AiMovementMode local, Func<bool> active)
+        // 只有 P2–P7 连续挑战多一个段号。其他预设（含全程减奶）沿用原帧。
+        internal async Task SyncMovementMode(AiMovementMode local, Func<bool> active, int? challengeStart)
         {
             const byte header = 0xFF;
             if (Owner)
             {
                 if (!Enum.IsDefined(typeof(AiMovementMode), local))
                     throw new InvalidOperationException("AI 走位模式无效。");
+                if (challengeStart.HasValue && DsrRoutePlan.ChallengeName(challengeStart.Value) == null)
+                    throw new InvalidOperationException("连续挑战起始段无效。");
                 HostSlot = Slot;
                 MovementMode = local;
-                Send(15, new byte[] { header, (byte)local });
+                ChallengeStart = challengeStart;
+                Send(15, challengeStart.HasValue
+                    ? new byte[] { header, (byte)local, (byte)challengeStart.Value }
+                    : new byte[] { header, (byte)local });
                 return;
             }
 
@@ -121,14 +128,32 @@ namespace Simulant.Multiplayer
             {
                 var packet = Take();
                 if (packet == null) { await Task.Delay(25); continue; }
-                if (packet.Length != 4 || packet[0] != 15 || !IsRemote(packet[1]) || packet[2] != header ||
+                if (packet.Length != (challengeStart.HasValue ? 5 : 4) || packet[0] != 15 || !IsRemote(packet[1]) || packet[2] != header ||
                     !Enum.IsDefined(typeof(AiMovementMode), (AiMovementMode)packet[3]))
-                    throw new InvalidOperationException("房主的 AI 走位设置无效，请检查插件版本。");
+                    throw new InvalidOperationException("房主的联机设置无效，请检查插件版本。");
+                if (challengeStart.HasValue)
+                {
+                    if (DsrRoutePlan.ChallengeName(packet[4]) == null)
+                        throw new InvalidOperationException("房主的连续挑战起始段无效。");
+                    ChallengeStart = packet[4];
+                }
                 HostSlot = packet[1];
                 MovementMode = (AiMovementMode)packet[3];
                 return;
             }
             throw new InvalidOperationException("未收到房主的 AI 走位设置。");
+        }
+
+        // 仅房主在 END 后、下一次 PREPARE 前读取。单机结算可能先于其他人，
+        // 因此以全员通过的转场为准。测试走位、准备失败都不覆盖旧断点。
+        internal int ChallengeCheckpoint(int previous)
+        {
+            if (!Owner || !Go || !ChallengeStart.HasValue) return previous;
+            int released = _wire.ReleasedChapter;
+            if (released == DsrRoutePlan.Final + 2) return 0;
+            int chapter = released - 1;
+            return chapter > ChallengeStart.Value && DsrRoutePlan.ChallengeName(chapter) != null
+                ? chapter : ChallengeStart.Value;
         }
 
         internal void WaitForChapter(SimSession session, SimScheduler clock, int chapter, Action proceed)
