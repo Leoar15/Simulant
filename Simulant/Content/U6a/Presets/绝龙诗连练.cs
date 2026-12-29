@@ -44,6 +44,26 @@ namespace Simulant.Content.U6a.Presets
         }
     }
 
+    [PhaseSelectionOrder(2.0)]
+    internal sealed class 骑神至龙威连练 : 绝龙诗连练
+    {
+        public override PhaseData Phase => U6a.P2;
+        public override string Name => "绝龙诗 P2–P7 连续挑战";
+        public override string Description => "从骑神开场练到龙威骑神狂暴，无需减伤表。九段共用小队，段间准备五秒，失误标叉继续。单人点「重复上场」可从当前段重练。联机每轮从 P2 开始，同步走位和朝向，技能与转火由本机判定。";
+        protected override string MoogleDescription => Description;
+        public 骑神至龙威连练()
+        {
+            Options.RemoveAll(o => o.PropertyName=="StartPhase" || o.PropertyName=="SinglePhase");
+            Options[0] = new ComboBoxOption<bool>("UseMoogleGuide", "攻略", true, new Map<bool>{[true]="莫古力"});
+            Options[Options.FindIndex(o => o.PropertyName=="RetryMode")] =
+                new ComboBoxOption<int>("RetryMode","单人重试起点",0,
+                    new Map<int>{[0]="当前练习段",[1]="P2 开场"},
+                    "同一职能点「重复上场」或单人团灭重试时生效。换职能、通关后或点「开始」均从 P2 开始。");
+        }
+        internal override object CaptureOptions(PluginHost host) =>
+            new DsrRouteProgress(Read("PlayerSlot"), Read("RetryMode"), Read("Scenery"));
+    }
+
     // Fixed-phase routes reuse the shared party, chapter barrier and score accumulator.
     internal abstract class 单阶段连练 : 绝龙诗连练
     {
@@ -102,7 +122,7 @@ namespace Simulant.Content.U6a.Presets
             new Entry(6,()=>new P6神圣之翼(),1),new Entry(6,()=>new P6邪念之炎全程()),new Entry(6,()=>new P6神圣之翼(),2)
         };
         internal static int Count => Entries.Length;
-        // P7 is appended only to the full support course. Keep legacy chapter indices
+        // Full routes append P7 after the combined P6 chapter. Keep legacy chapter indices
         // (including the three alternate P6 drills) unchanged.
         internal static int Final => Entries.Length;
         internal static int PhaseOf(int index) => index==Final?7:Entries[index].Phase;
@@ -144,6 +164,28 @@ namespace Simulant.Content.U6a.Presets
             // 莫古力双龙在一个场景内完整传毒，保留原版三个独立片段的顺序和检查点。
             if(Moogle && Last>=DsrRoutePlan.First(6)) Last=DsrRoutePlan.First(6);
         }
+        internal bool ThroughP7 => Last==DsrRoutePlan.Final;
+        private bool _completed;
+
+        // 普通连练与减奶共用完整双龙和最终阶段，不创建减奶计划。
+        internal DsrRouteProgress(int slot,int retry,int scenery) : this(slot,2,0,retry,scenery,true)
+        {
+            Last=DsrRoutePlan.Final;
+        }
+
+        // 仅用于同一预设、同一区域中手动重复的单人练习。保留已完成段的统计，
+        // 重新抽取当前段的机制；换职能或上一轮已打完时不沿用旧进度。
+        internal void ResumeSolo(DsrRouteProgress previous)
+        {
+            if (Retry != 0 || !ThroughP7 || Course != null || previous == null ||
+                !previous.ThroughP7 || previous.Course != null || previous.Slot != Slot || previous._completed)
+                return;
+            int next = Volatile.Read(ref previous._checkpoint);
+            Array.Copy(previous._mistakes, _mistakes, next);
+            Array.Copy(previous._personalMistakes, _personalMistakes, next);
+            _checkpoint = next;
+        }
+
         internal DsrRouteProgress(DsrSupportCourse course)
         {
             Course=course;
@@ -161,7 +203,7 @@ namespace Simulant.Content.U6a.Presets
 
         internal SimPresetBase Chapter(int index)
         {
-            if(Course!=null && index==DsrRoutePlan.Final)
+            if(ThroughP7 && index==DsrRoutePlan.Final)
             {
                 var final=new P7完整();
                 final.GuideSelector.RestoreValue(bool.TrueString);
@@ -184,7 +226,7 @@ namespace Simulant.Content.U6a.Presets
         {
             if(current<First||current>Last) throw new ArgumentOutOfRangeException(nameof(current));
             if(current==Last) return -1;
-            int next=Course!=null && current==DsrRoutePlan.First(6) ? DsrRoutePlan.Final : current+1;
+            int next=ThroughP7 && current==DsrRoutePlan.First(6) ? DsrRoutePlan.Final : current+1;
             Volatile.Write(ref _checkpoint,next);
             return next;
         }
@@ -194,6 +236,7 @@ namespace Simulant.Content.U6a.Presets
             // A retried chapter replaces its own score; earlier retired chapters keep theirs.
             _mistakes[index] = mistakes;
             _personalMistakes[index] = personal;
+            if (index == Last) _completed = true;
         }
 
         internal string Completion()
@@ -302,6 +345,11 @@ namespace Simulant.Content.U6a.Presets
             }
             var preset=_progress.Chapter(index);
             var name=DsrRoutePlan.Heading(index,preset);
+            if(_progress.ThroughP7 && _progress.Course==null && Session.LinkedRound!=null)
+                Session.LinkedRound.CourseStatus=$"P{phase} / P7   ·   {name}";
+            // 旧阶段退场会停止移动。等退场与联机同步完成，再用段间五秒让 AI 回中。
+            if(!first && index==DsrRoutePlan.Final)
+                P6双龙逻辑.RegroupForFinal(Party,PlayerSlot-1,Scheduler.ElapsedSeconds);
             var scheduler=Scheduler;
             var scope=_scope=scheduler.CreateScope(()=>Session.IsCurrentAttempt(scheduler)&&!Session.Result.HasValue);
             if(!first) GameChat.SendEcho("［绝龙诗连练］五秒后开始"+name+"，请留意本段起手提示。");
@@ -335,7 +383,7 @@ namespace Simulant.Content.U6a.Presets
                     index==DsrRoutePlan.First(4)?2.5:_progress.EndsPhase(index)?1.2:0;
                 child.FinishTimeline=()=>scheduler.ScheduleAfter(hold,()=>FinishSection(ticket,scope,child,scheduler.ElapsedSeconds),"结束"+name,false,scheduler.RootScope);
                 child.LoadOptionsFrom(preset.Options);
-                string progress=_progress.Course!=null
+                string progress=_progress.ThroughP7
                     ? $"P{phase} / P7" : $"第 {index-_progress.First+1}/{_progress.Last-_progress.First+1} 项";
                 GameChat.SendEcho($"［绝龙诗连练 P{_progress.Phase} 起／第 {Session.AttemptNumber} 次］{progress}　{name}");
                 child.Start();
@@ -369,13 +417,12 @@ namespace Simulant.Content.U6a.Presets
                 else Session.LinkedRound.WaitForChapter(Session,Scheduler,next.Value+1,()=>Queue(next.Value,false));
                 return;
             }
-            if(_progress.Course!=null){
+            if(_progress.Course!=null)
                 GameChat.SendEcho(EntityManager.SupportRun.CourseSummary());
-                if(Session.LinkedRound!=null){
-                    // Wait for every machine to record P7 before the owner closes the round.
-                    Session.LinkedRound.WaitForChapter(Session,Scheduler,DsrRoutePlan.Final+2,CompleteRoute);
-                    return;
-                }
+            if(_progress.ThroughP7 && Session.LinkedRound!=null){
+                // Wait for every machine to record P7 before the owner closes the round.
+                Session.LinkedRound.WaitForChapter(Session,Scheduler,DsrRoutePlan.Final+2,CompleteRoute);
+                return;
             }
             CompleteRoute();
         }

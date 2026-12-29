@@ -1,4 +1,5 @@
 using Simulant.Game;
+using Simulant.Content.U6a.Presets;
 using Simulant.Simulation;
 using Simulant.Simulation.Runtime;
 using System;
@@ -33,7 +34,7 @@ namespace Simulant.UI
 
             _session = session;
             session.Start();
-            _lastAttempt = (world, session.RandomSeed);
+            _lastAttempt = (world, session.RandomSeed, preset is 骑神至龙威连练 ? snapshot as DsrRouteProgress : null);
             _host.LogSim(FormattableString.Invariant($"本场模拟种子：{session.RandomSeed}"));
         }
 
@@ -61,7 +62,7 @@ namespace Simulant.UI
                     if (_session != null)
                         return;
 
-                    ready = PrepareNextStart(attempt.InitialPhase, retry: true, version: version);
+                    ready = PrepareNextStart(preset.GetInitialPhase(attempt.OptionsSnapshot), retry: true, version: version);
                 }
                 if (!await ready)
                     return;

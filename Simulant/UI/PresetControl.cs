@@ -1,5 +1,6 @@
 ﻿using Simulant.Core;
 using Simulant.Core.Environment;
+using Simulant.Content.U6a.Presets;
 using Simulant.Simulation;
 using Simulant.Game;
 using Simulant.Game.FFCS.Client.Game;
@@ -19,7 +20,7 @@ namespace Simulant.UI
         private volatile SimSession _session;
         private readonly object _sessionGate = new object();
         private readonly WipeRestart _wipeRestart = new WipeRestart();
-        private (int World, int Seed)? _lastAttempt;
+        private (int World, int Seed, DsrRouteProgress SoloRoute)? _lastAttempt;
         private long _restartNotBefore;
         private volatile bool _preparingStart;
         private int _stopVersion;
@@ -88,7 +89,9 @@ namespace Simulant.UI
 
             lblPreset.Text = preset.Name;
             toolTip.SetToolTip(lblPreset, preset.Name);
-            toolTip.SetToolTip(btnRetry, preset.RestartOnWipe
+            toolTip.SetToolTip(btnRetry, preset is 骑神至龙威连练
+                ? "按单人重试起点重开。更换职能或已通关时从 P2 开始。"
+                : preset.RestartOnWipe
                 ? "清理当前模拟，恢复起点，并使用新种子再次开始挑战。"
                 : "清理当前模拟，恢复本阶段场地和出生点，使用上一场的种子再次开始。");
             lblAuthor.Text = "作者 " + preset.Author;
@@ -243,6 +246,8 @@ namespace Simulant.UI
                         return;
 
                     snapshot = preset.CaptureOptions(_host);
+                    if (retry && preset is 骑神至龙威连练 && snapshot is DsrRouteProgress route)
+                        route.ResumeSolo(_lastAttempt?.SoloRoute);
                     version = _stopVersion;
                     ready = PrepareNextStart(preset.GetInitialPhase(snapshot), retry, version);
                 }

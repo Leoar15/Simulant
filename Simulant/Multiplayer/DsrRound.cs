@@ -43,6 +43,7 @@ namespace Simulant.Multiplayer
             {
                 string name = opt.PropertyName;
                 if (string.IsNullOrEmpty(name) || name == "PlayerSlot") continue;
+                if (preset is 骑神至龙威连练 && name == "RetryMode") continue;
                 if(preset is 全程减伤奶轴 && (name=="StartPhase"||name=="PhaseCooldown"||name=="Scenery"))continue;
                 if(preset is DsrSupportPreset && (name=="SupportPath" || name=="Coverage" || name.StartsWith("Job",StringComparison.Ordinal)))continue;
                 if ((preset is P7Preset || preset is P7减伤奶轴) && moogle &&

@@ -75,15 +75,25 @@ namespace Simulant.Content.U6a.Presets
             }
         }
 
+        private int _pendingArenaSlots;
+
+        // 缺失的槽等地图切换后再试；已成功的槽不重复播放。
+        internal static int ApplyArenaFlags(int pending, Func<uint,ushort,bool> restore)
+        {
+            var flags = U6a.P7.MapEffectFlags;
+            for (int i=0; i<flags.Count; ++i)
+                if ((pending & (1<<i))!=0 && (!(flags[i] is ushort flag) || restore((uint)i,flag)))
+                    pending &= ~(1<<i);
+            return pending;
+        }
+
         private void PrepareEnemies()
         {
             // 地图与最终布局分两次切换，沿用实体就绪前后的两秒间隔。
-            if(IsStage && Session.OptionsSnapshot is DsrRouteProgress route && route.Course!=null && route.Phase!=7){
-                var flags=U6a.P7.MapEffectFlags;
-                for(int i=0;i<flags.Count;i++)
-                    if(flags[i] is ushort flag && !_host.EnvironmentService.RestoreMapEffect((uint)i,flag))
-                        throw new InvalidOperationException("无法切换 P7 场地效果。");
-            }
+            // 从 P7 直接开始的减奶预设已由 SimSession 应用过九个槽位。
+            if (IsStage && Session.OptionsSnapshot is DsrRouteProgress route && route.ThroughP7 &&
+                (route.Course == null || Session.InitialPhase != U6a.P7))
+                _pendingArenaSlots = (1 << U6a.P7.MapEffectFlags.Count) - 1;
             UpdateArena(ArenaStep.Map);
             var ready = WhenAllActorsReady(Helpers.Length + 1, () =>
                 Scheduler.ScheduleAfter(2, Begin, "龙威骑神与演出实体就绪"));
@@ -110,31 +120,52 @@ namespace Simulant.Content.U6a.Presets
             UpdateArena(ArenaStep.Layout);
             EntityManager.SetPartyEnmity(Boss, 100, 92, 3, 3, 5, 5, 4, 4);
             EntityManager.SetCombatTarget(Boss);
-            for (var slot = 0; slot < Party.Count; slot++)
-            {
-                Party[slot].Pos = SimPosition.Ellipse(TrinityPoint(North, slot, -1), 0.3f).Sample(Random);
-                Party[slot].Heading = Heading(Center - Party[slot].Pos);
-            }
+            var route=Session.OptionsSnapshot as DsrRouteProgress;
+            var sheet=route?.Course?.Plans[7] ?? Session.OptionsSnapshot as P2Sheet;
+            bool fromDragons=IsStage && route?.ThroughP7==true && Session.InitialPhase!=U6a.P7;
+            if (!fromDragons) PositionParty(false);
+            if (sheet!=null || route?.ThroughP7==true)
+                Play(BuildIntro(sheet, route?.ThroughP7==true, fromDragons));
+            else StartExerciseClock();
+        }
 
-            var course=(Session.OptionsSnapshot as DsrRouteProgress)?.Course;
-            var sheet=course?.Plans[7] ?? Session.OptionsSnapshot as P2Sheet;
-            if(sheet!=null){
-                var intro=new SimTimeline();
-                bool transition=course!=null||sheet.Items.Any(i=>i.Row<11)||sheet.Floors.Keys.Any(i=>i<11);
-                double delay=transition?38:6;
-                if(transition)EntityManager.SupportRun.Append(intro,8,10,Boss,this);
-                GameChat.SendEcho("［P7 减奶］"+delay+" 秒后异史终结，转场按表检查。");
-                intro.At(delay-5,()=>GameChat.SendEcho("［P7 减奶］异史终结还有 5 秒。"),"开场准备");
-                if(transition){
-                    intro.At(5,()=>Helpers[0].ExecuteActionEffectAt(0x717Au,new Vector3(Center,0),0,hitTargets:Party,damageHits:false),"苦闷咆哮");
-                    intro.At(22,()=>Helpers[1].ExecuteActionEffectAt(0x71E4u,new Vector3(Center,0),0,hitTargets:Party,damageHits:false),"冲击波");
+        private void PositionParty(bool walk)
+        {
+            var now=Scheduler.ElapsedSeconds;
+            for (int slot=0;slot<Party.Count;++slot)
+            {
+                // 每端消耗相同的随机数，即使该职能由真人操作。
+                var point=SimPosition.Ellipse(TrinityPoint(North,slot,-1),.3f).Sample(Random);
+                var member=Party[slot];
+                if (member.IsRemoteParticipant || (walk && slot==_self)) continue;
+                if (walk) member.MoveForMechanic(point,now+4.7,now+5,urgent:true);
+                else
+                {
+                    member.Pos=point;
+                    member.Heading=Heading(Center-point);
                 }
-                EntityManager.SupportRun.Append(intro,11,11,Boss,this,shift:delay);
-                intro.At(delay,StartExerciseClock,"异史终结");
-                Play(intro);
-                return;
             }
-            StartExerciseClock();
+        }
+
+        private SimTimeline BuildIntro(P2Sheet sheet, bool fullRoute, bool fromDragons)
+        {
+            var intro=new SimTimeline();
+            bool transition=fullRoute || sheet.Items.Any(i=>i.Row<11) || sheet.Floors.Keys.Any(i=>i<11);
+            double delay=transition?38:6;
+            if (sheet!=null && transition) EntityManager.SupportRun.Append(intro,8,10,Boss,this);
+            intro.At(0,()=>GameChat.SendEcho(sheet==null ? "［P7］38 秒后异史终结。" :
+                "［P7 减奶］"+delay+" 秒后异史终结，转场按表检查。"),"转场开始");
+            intro.At(delay-5,()=>{
+                if(fromDragons)PositionParty(true);
+                GameChat.SendEcho((sheet==null?"［P7］":"［P7 减奶］")+"异史终结还有 5 秒。");
+            },"开场准备");
+            if(transition){
+                intro.At(5,()=>Helpers[0].ExecuteActionEffectAt(0x717Au,new Vector3(Center,0),0,hitTargets:Party,damageHits:false),"苦闷咆哮");
+                intro.At(22,()=>Helpers[1].ExecuteActionEffectAt(0x71E4u,new Vector3(Center,0),0,hitTargets:Party,damageHits:false),"冲击波");
+            }
+            if (sheet!=null) EntityManager.SupportRun.Append(intro,11,11,Boss,this,shift:delay);
+            intro.At(delay,StartExerciseClock,"异史终结");
+            return intro;
         }
 
         private void StartExerciseClock()
@@ -182,6 +213,14 @@ namespace Simulant.Content.U6a.Presets
                         return;
                     }
 
+                    if (_pendingArenaSlots!=0)
+                    {
+                        if (environment.TryReadCurrent(out var scene) && scene.TerritoryId==968)
+                            _pendingArenaSlots=ApplyArenaFlags(_pendingArenaSlots,
+                                (index,mask)=>environment.RestoreMapEffect(scene.Director,index,mask));
+                        if (step==ArenaStep.Layout && _pendingArenaSlots!=0)
+                            _host.LogWarning("P7 部分场地效果尚未加载，继续练习。");
+                    }
                     if (!_restoreArena)
                     {
                         if (environment.TryReadCurrent(out var current) && current.TerritoryId == 968 &&

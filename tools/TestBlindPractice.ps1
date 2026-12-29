@@ -114,5 +114,5 @@ foreach($t in $a.GetTypes()){
     $count++
 }
 }finally{$editor.Dispose()}
-if($linked -ne 37 -or $count -le $linked){throw 'Missing presets'}
+if($linked -ne 38 -or $count -le $linked){throw 'Missing presets'}
 "PASS $count implemented presets load in the UI and use the shared logic base, $linked support linked rounds."

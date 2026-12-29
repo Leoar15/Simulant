@@ -84,7 +84,7 @@ namespace Simulant.Content.U6a.Presets
             SpawnHelpers(_helpers, V(Center), ready);
         }
 
-        private bool ContinueToP7 => (Session?.OptionsSnapshot as DsrRouteProgress)?.Course!=null;
+        private bool ContinueToP7 => (Session?.OptionsSnapshot as DsrRouteProgress)?.ThroughP7==true;
 
         private void Begin()
         {

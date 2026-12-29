@@ -154,6 +154,16 @@ namespace Simulant.Content.U6a.Presets
         }
 
         // 转场使用公开时间轴的三个技能间隔。胜利时点是练习用的假定值。
+        private static Vector2 RallyPoint(int i)
+            => Center + new Vector2((i%4-1.5f)*.6f,i<4 ? -.6f : .6f);
+
+        internal static void RegroupForFinal(System.Collections.Generic.IReadOnlyList<SimActor> party,int self,double now)
+        {
+            for (int i=0;i<party.Count;i++)
+                if (i!=self && !party[i].IsRemoteParticipant)
+                    party[i].MoveForMechanic(RallyPoint(i),now+4.9,now+5,urgent:true);
+        }
+
         private void AddTransition(SimTimeline tl, double start, bool continueToP7=false)
         {
             tl.At(start, () =>
@@ -165,7 +175,7 @@ namespace Simulant.Content.U6a.Presets
                     dragon.SetTargetable(false);
                     dragon.ActorSetPos(new Vector3(180,180,0), 0);
                 }
-                MoveTeam(i=>Center+new Vector2((i%4-1.5f)*.6f,i<4 ? -.6f : .6f), start+5);
+                if(!continueToP7)MoveTeam(RallyPoint, start+5);
                 GuideEcho("［转场］双龙击破，回中集合。依次准备苦闷咆哮、冲击波、异史终结。","［转场］双龙击破。");
             }, "双龙击破");
             if(continueToP7)

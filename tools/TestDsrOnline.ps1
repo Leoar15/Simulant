@@ -15,7 +15,7 @@ $presets=@($a.GetTypes() | Where-Object { !$_.IsAbstract -and $base.IsAssignable
 $support=$a.GetType('Simulant.Content.U6a.Presets.DsrSupportPreset',$true)
 $supportPresets=@($presets | Where-Object { $support.IsAssignableFrom($_) })
 if($supportPresets.Count -ne 8){throw 'Expected eight support presets'}
-if($presets.Count -ne 37){throw 'Expected 37 DSR presets'}
+if($presets.Count -ne 38){throw 'Expected 38 DSR presets'}
 $editor=[Activator]::CreateInstance($pc)
 function Get-TestSettings($preset){
     $cfg.GetConstructors($ins)[0].Invoke([object[]]@($preset))
@@ -46,6 +46,22 @@ try {
                     Set-TestOption $p SupportPath ("test" + $slot + ".xlsx")
                     Set-TestOption $p Coverage $slot
                     Set-TestOption $p Job0 (19,21)[$slot%2]
+                } elseif ($t.Name -eq '骑神至龙威连练') {
+                    # Single-player retry preferences cannot split a multiplayer party.
+                    Set-TestOption $p RetryMode ($slot % 2)
+                    $state=$t.GetMethod('CaptureOptions',$ins).Invoke($p,[object[]]@(,$null))
+                    $st=$state.GetType()
+                    if($st.GetField('Support',$ins).GetValue($state) -or $st.GetField('Course',$ins).GetValue($state)){throw 'Unexpected spreadsheet'}
+                    $idx=$st.GetField('First',$ins).GetValue($state)
+                    foreach($expected in 1,2,3,4,5,6,7,8,11){
+                        if($idx -ne $expected){throw "Wrong chapter $idx"}
+                        $child=$st.GetMethod('Chapter',$ins).Invoke($state,[object[]]@($idx))
+                        if($cfg.GetField('Slot',$ins).GetValue((Get-TestSettings $child)) -ne $slot){throw 'Lost role'}
+                        if($idx -eq 8 -and $child.GetType().Name -ne 'P6双龙全程'){throw 'Missing full P6'}
+                        if($idx -eq 11 -and $child.GetType().Name -ne 'P7完整'){throw 'Missing full P7'}
+                        $idx=$st.GetMethod('Finish',$ins).Invoke($state,[object[]]@($idx))
+                    }
+                    if($idx -ne -1){throw 'Did not finish at P7'}
                 } elseif ($t.BaseType.GetProperty('PhaseNumber',$ins)) {
                     $phase=$t.BaseType.GetProperty('PhaseNumber',$ins).GetValue($p)
                     $state=$t.GetMethod('CaptureOptions',$ins).Invoke($p,[object[]]@(,$null))
@@ -80,6 +96,7 @@ try {
                 }
             }
             $hashes[$key]=$t.Name
+            if($t.Name -eq '骑神至龙威连练'){$plainKey=$key}
         }
         if($support.IsAssignableFrom($t)){
             $mode=$p.Options|Where-Object PropertyName -eq 'PlayEnrage'
@@ -112,8 +129,8 @@ try {
             finally { $bmp.Dispose() }
         }
     } finally {$window.Dispose()}
-    if($count -ne 496){throw "Incomplete coverage: $count"}
-    "PASS 37 presets, $($hashes.Count) strategy combinations, $count role selections, solo overrides rejected, UI initialized."
+    if($count -ne 504){throw "Incomplete coverage: $count"}
+    "PASS 38 presets, $($hashes.Count) strategy combinations, $count role selections, solo overrides rejected, UI initialized."
 } finally {$editor.Dispose()}
 
 function Read-DsrEvent($peer,$prefix){
@@ -158,6 +175,8 @@ function Assert-RoomMovementMode($peersInRound,[int]$ownerSlot,[int]$selected){
     }
 }
 $addr=[Net.IPAddress]::Loopback
+if(!$plainKey){throw 'Missing P2-P7 movement preset'}
+$key=$plainKey
 foreach ($n in 2,8) {
     $secret=$room.GetMethod('NewCode',$static).Invoke($null,$null)
     $peers=@()
@@ -432,8 +451,27 @@ foreach ($n in 2,8) {
         $scheduler.Dispose()
         $room.GetMethod('Begin',$ins).Invoke($peers[0],$null)
         foreach($peer in $peers){$null=Read-DsrEvent $peer 'PREPARE 11 '}
+        $ctrl=@(foreach($slot in 1..$n){$round.GetConstructors($ins)[0].Invoke([object[]]@($peers[$slot-1],11,$slot,$mask))})
+        Assert-RoomMovementMode $ctrl 1 3
+        foreach($peer in $peers){$room.GetMethod('Ready',$ins).Invoke($peer,[object[]]@(11))}
+        foreach($peer in $peers){$null=Read-DsrEvent $peer 'GO 11'}
+        foreach($chapter in 3,4,5,6,7,8,9,12,13){
+            foreach($peer in $peers){$room.GetMethod('ChapterReady',$ins).Invoke($peer,[object[]]@(11,$chapter))}
+            $watch=[Diagnostics.Stopwatch]::StartNew()
+            foreach($peer in $peers){
+                while($room.GetProperty('ReleasedChapter',$ins).GetValue($peer) -ne $chapter){
+                    if($watch.ElapsedMilliseconds -gt 6500){throw "Missing movement barrier $chapter"}
+                    Start-Sleep -Milliseconds 20
+                }
+            }
+        }
+        $room.GetMethod('Finish',$ins).Invoke($peers[0],[object[]]@(11,$result))
+        foreach($peer in $peers){$null=Read-DsrEvent $peer 'END 11 '}
+        "PASS P2-P7 movement: $n clients, one round, no workbook, eight transitions and final barrier."
+        $room.GetMethod('Begin',$ins).Invoke($peers[0],$null)
+        foreach($peer in $peers){$null=Read-DsrEvent $peer 'PREPARE 12 '}
         $peers[-1].Dispose()
-        foreach($i in 0..($n-2)){$null=Read-DsrEvent $peers[$i] 'END 11 '}
+        foreach($i in 0..($n-2)){$null=Read-DsrEvent $peers[$i] 'END 12 '}
         "PASS actual DLL: $n peers, all AI movement modes, poses, chapter barrier, host finish, restart, disconnect."
     } finally {foreach($peer in $peers){$peer.Dispose()}}
 }

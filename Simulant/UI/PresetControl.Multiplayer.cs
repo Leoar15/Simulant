@@ -528,7 +528,7 @@ namespace Simulant.UI
                     _waitUntil = DateTime.UtcNow.AddSeconds(10);
                     if (_owner)
                         _wire.Finish(_round.Number, "房主判定   ·   " + (result == SimSessionResult.Cleared ? "练习完成" : "团灭") +
-                            "   ·   全队失误 " + _round.Mistakes + " 次");
+                            (_ui._preset is 骑神至龙威连练 ? "   ·   房主记录失误 " : "   ·   全队失误 ") + _round.Mistakes + " 次");
                     else Status("本机练习结束，等待房主判定…");
                 }
                 else if (_round.WaitingForChapter)
